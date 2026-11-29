@@ -493,7 +493,7 @@ Dữ liệu theo người dùng không được cache. Không dùng thư viện 
 
 ### 6.7. Form, thông báo lỗi và quầy mượn trả
 
-- Form kiểm tra bằng cùng schema Zod với API (P6); lỗi từ API hiển thị cạnh đúng trường (định dạng chốt trong #15); không hiển thị thông tin kỹ thuật (NFR-07-03).
+- Form kiểm tra bằng cùng schema Zod với API (P6); lỗi từ API hiển thị cạnh đúng trường ([Quy ước API](api-conventions.md) mục 5, 11); không hiển thị thông tin kỹ thuật (NFR-07-03).
 - Thao tác không thể hoàn tác luôn qua hộp xác nhận (GEN-10).
 - Quầy mượn trả: ô nhập mã luôn có sẵn con trỏ, máy quét mã vạch hoạt động như bàn phím và gửi Enter (CON-04); toàn bộ thao tác làm được bằng bàn phím (NFR-07-02, NFR-08-02); mỗi lần quét gọi API kiểm tra ngay.
 - Giao diện tiếng Việt, `<html lang="vi">` (CON-02); ngày giờ `dd/MM/yyyy HH:mm` theo UTC+7 (GEN-08); trường nhập có nhãn, tương phản tối thiểu 4,5:1, trạng thái không chỉ dùng màu (NFR-08); `error.tsx`, `not-found.tsx` hiển thị thông báo tiếng Việt (NFR-03-04).
@@ -560,13 +560,13 @@ Trạng thái và chuyển trạng thái của từng đối tượng theo mục
 | Xác thực | Cookie phiên đăng nhập (mục 10); không dùng token trong header |
 | CORS | **Không bật.** Giao diện và API cùng một nguồn (cùng tên miền qua nginx), nên trình duyệt tự gửi cookie phiên và không cần cấu hình CORS; request từ nguồn khác không đọc được phản hồi của API |
 | Kiểu dữ liệu | Kiểu request và response định nghĩa trong `packages/shared`, dùng ở cả web và API |
-| Phân trang | Mặc định 20, tối đa 100 (GEN-07) |
+| Phân trang | Mặc định 20, tối đa 100 (GEN-07); theo số trang cho bảng, theo con trỏ cho cuộn vô hạn |
 | Chống gửi trùng | Header `Idempotency-Key` cho mượn, trả, hủy, chuyển phiếu (NFR-04-02) |
 | Chống ghi đè | Trường phiên bản trong request cập nhật (GEN-06) |
-| Lỗi | Một định dạng chung, chỉ rõ trường lỗi, thông báo tiếng Việt (GEN-03) |
+| Lỗi | Một định dạng chung (RFC 9457), chỉ rõ trường lỗi, thông báo tiếng Việt (GEN-03); lỗi không bao giờ trả 200 |
 | Phiên bản API | Không đánh phiên bản trong MVP (mục 1.3) |
 
-Định dạng lỗi, mã trạng thái HTTP và quy ước chi tiết chốt trong #15.
+Định dạng lỗi, mã trạng thái HTTP và quy ước chi tiết: [Quy ước API](api-conventions.md).
 
 ## 9. Luồng xử lý chính
 
@@ -613,7 +613,7 @@ sequenceDiagram
 
 - **Khóa hồ sơ độc giả** để hai phiếu mượn đồng thời của cùng một độc giả không vượt giới hạn (BR-05-05).
 - **Khóa bản sách theo thứ tự `id` tăng dần** để tránh deadlock (ADR-0002); partial unique index chặn mượn trùng nếu mã nguồn sai sót (P3).
-- Bất kỳ kiểm tra nào thất bại thì `ROLLBACK` toàn bộ và trả lý do cụ thể (BR-05-13, FR mục 4.8).
+- Sau khi nhận khóa idempotency, thực hiện nghiệp vụ trong một savepoint. Nếu nghiệp vụ trả lỗi 4xx, quay lui về savepoint để bỏ mọi thay đổi nghiệp vụ, lưu mã HTTP và nội dung lỗi, rồi commit giao dịch ngoài trước khi trả lỗi. Nếu xảy ra lỗi 5xx, rollback toàn bộ giao dịch để lần gửi lại có thể xử lý lại. Xem [quy ước API](api-conventions.md) mục 8.
 - Trả sách, hủy phiếu, chuyển phiếu theo cùng khuôn mẫu: một giao dịch, khóa dòng liên quan, ghi nhật ký kiểm toán.
 
 ## 10. Bảo mật
