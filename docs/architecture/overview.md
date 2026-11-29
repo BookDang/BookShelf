@@ -192,8 +192,8 @@ Module nghiệp vụ được chia theo epic trong [User Stories](../requirement
 | `loan-policies` | EP-01 (US-01-10) | Chính sách mượn trả và các lần thay đổi | FR-09 | Chính sách mượn trả, các lần thay đổi chính sách |
 | `catalog` | EP-02 Quản lý danh mục sách | Đầu sách, tác giả, thể loại, nhà xuất bản, trạng thái lưu hành | FR-02 | Đầu sách, tác giả, thể loại, nhà xuất bản |
 | `inventory` | EP-03 Quản lý kho sách | Bản sách, vị trí, chuyển trạng thái bản sách (BR mục 2.3), lịch sử trạng thái | FR-03 | Bản sách, vị trí, lịch sử trạng thái |
-| `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả, điều kiện mượn | FR-04 | Hồ sơ độc giả |
-| `loans` | EP-05 Quản lý mượn sách, EP-06 Quản lý trả sách | Phiếu mượn, lượt mượn, trả sách, quá hạn, hủy phiếu, chuyển phiếu. Gộp hai epic vì mượn và trả cùng thao tác trên phiếu mượn và lượt mượn | FR-05, FR-06 | Phiếu mượn, lượt mượn |
+| `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả | FR-04 (trừ FR-04-10) | Hồ sơ độc giả |
+| `loans` | EP-05 Quản lý mượn sách, EP-06 Quản lý trả sách | Kiểm tra điều kiện mượn; phiếu mượn, lượt mượn, trả sách, quá hạn, hủy phiếu, chuyển phiếu | FR-04-10, FR-05, FR-06 | Phiếu mượn, lượt mượn |
 | `search` | EP-07 Tra cứu sách | Tra cứu sách (**chỉ đọc**) | FR-07 | — |
 | `reports` | EP-08 Báo cáo và thống kê | Báo cáo, thống kê (**chỉ đọc**) | FR-08 | — |
 
@@ -231,6 +231,7 @@ Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều p
 5. Module chỉ export Service; không export Repository (ADR-0002).
 6. **Liên kết tài khoản và hồ sơ độc giả** (BR-01-09) lưu ở hồ sơ độc giả, dưới dạng khóa ngoại tới tài khoản, thuộc `members`. `auth` không biết gì về hồ sơ độc giả: khi tạo hồ sơ có tài khoản, `MembersService` gọi `AuthService` để tạo tài khoản rồi lưu liên kết. API dành cho độc giả (sách đang mượn, lịch sử, hồ sơ của mình) tra hồ sơ từ tài khoản đang đăng nhập qua `MembersService.findByAccountId(...)`. Nhờ vậy phụ thuộc chỉ đi một chiều `members → auth`, không thành vòng.
 7. **Đường dẫn `/api/me`** thuộc module sở hữu tài nguyên: `GET /api/me`, `PATCH /api/me` (tài khoản đang đăng nhập) thuộc `auth`; `/api/me/member` thuộc `members`; `/api/me/loans` thuộc `loans`. Không tạo module riêng cho `/api/me`.
+8. **Kiểm tra điều kiện mượn (FR-04-10)** do `loans` chủ trì. Service dùng trạng thái thành viên từ `members`, giới hạn hiện hành từ `loan-policies` và các lượt mượn đang hiệu lực của chính module. API kiểm tra trước trả kết quả, lý do và số bản còn được mượn cho màn hình độc giả của thủ thư và quầy mượn. Khi xác nhận phiếu, cùng quy tắc được chạy lại trên dữ liệu hiện tại trong giao dịch sau khi khóa hồ sơ độc giả, có tính cả số bản trong phiếu mới.
 
 ### 5.4. Thành phần dùng chung (`common`)
 
@@ -296,9 +297,10 @@ Mỗi module giao diện tương ứng một module API và chỉ gọi module A
 | | Tác giả, thể loại, nhà xuất bản | `/staff/authors`, `/staff/categories`, `/staff/publishers` | Thủ thư | `catalog` | US-02-05 → US-02-07 |
 | `inventory` | Bản sách: nhập, danh sách lọc theo vị trí và trạng thái, chi tiết và lịch sử, đổi trạng thái | `/staff/copies`, `/staff/copies/[id]` | Thủ thư | `inventory` | US-03-01 → US-03-05 |
 | | Vị trí lưu trữ | `/staff/locations` | Thủ thư | `inventory` | US-03-02 |
-| `members` | Độc giả: danh sách, tìm kiếm, đăng ký, chi tiết, cập nhật, trạng thái, điều kiện mượn | `/staff/members`, `/staff/members/new`, `/staff/members/[id]` | Thủ thư | `members` | US-04-01 → US-04-06 |
+| `members` | Độc giả: danh sách, tìm kiếm, đăng ký, chi tiết, cập nhật, trạng thái | `/staff/members`, `/staff/members/new`, `/staff/members/[id]` | Thủ thư | `members` | US-04-01 → US-04-05 |
 | | Hồ sơ của độc giả: xem; sửa số điện thoại, địa chỉ | `/me/profile` | Độc giả | `members` | US-01-09, US-04-07 |
 | `loans` | Quầy mượn: lập phiếu | `/staff/circulation/checkout` | Thủ thư | `loans` | US-05-01 → US-05-03 |
+| | Kiểm tra điều kiện mượn trong hồ sơ độc giả và tại quầy mượn | `/staff/members/[id]`, `/staff/circulation/checkout` | Thủ thư | `loans` | US-04-06, US-05-02 |
 | | Quầy trả: trả, trả hư hỏng, ghi nhận mất | `/staff/circulation/return` | Thủ thư | `loans` | US-06-01 → US-06-05 |
 | | Phiếu mượn: danh sách, chi tiết, hủy, chuyển phiếu; sách đang quá hạn | `/staff/loans`, `/staff/loans/[id]`, `/staff/overdue` | Thủ thư | `loans` | US-05-04, US-05-06, US-05-07, US-06-06 |
 | | Sách đang mượn và lịch sử của độc giả | `/me/loans`, `/me/history` | Độc giả | `loans` | US-05-05, US-04-07 |
