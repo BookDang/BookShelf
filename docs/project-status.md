@@ -78,7 +78,8 @@ Sprint 0 có thể bắt đầu song song với bước 1 và 2.
 | Hạng mục | Đầu vào chính | Trạng thái | Issue |
 |---|---|---|---|
 | Lựa chọn công nghệ | NFR-05, NFR-06; ràng buộc CON-01 → CON-05 | ✅ ADR-0001 (nginx, Next.js, NestJS, PostgreSQL 18), ADR-0002 (TypeORM 1.x) | [#11](https://github.com/BookDang/BookShelf/issues/11), [#12](https://github.com/BookDang/BookShelf/issues/12) |
-| Kiến trúc hệ thống | NFR-01 → NFR-04, NFR-09, NFR-11 | ✅ [overview.md](architecture/overview.md) | [#13](https://github.com/BookDang/BookShelf/issues/13) |
+| Kiến trúc hệ thống | NFR-01 → NFR-04, NFR-09, NFR-11 | 🟡 Đề xuất trong [overview.md](architecture/overview.md), chờ hai thành viên thống nhất | [#13](https://github.com/BookDang/BookShelf/issues/13) |
+| Quy ước đặt tên và viết mã | Mục 4 → 6 của overview; ADR-0002; phải xong trước #14, #15, #16 | ⬜ | [#29](https://github.com/BookDang/BookShelf/issues/29) |
 | Khung cơ sở dữ liệu ban đầu | Mục 2 của Business Rules (thuật ngữ, trạng thái); NFR-10 | ⬜ | [#14](https://github.com/BookDang/BookShelf/issues/14) |
 | Quy ước API và xử lý lỗi | Mục 4.1 của FR (quy định chung GEN-01 → GEN-10) | ⬜ | [#15](https://github.com/BookDang/BookShelf/issues/15) |
 | Khung giao diện và quy ước UI | NFR-07, NFR-08 | ⬜ | [#19](https://github.com/BookDang/BookShelf/issues/19) |
@@ -267,7 +268,8 @@ Các việc bắt buộc trước khi đưa vào sử dụng:
 | 28/11/2026 | Tạo GitHub Project "BookShelf MVP" (trường Status, Sprint); thêm issue #1, #3 → #21. |
 | 28/11/2026 | Bắt đầu Sprint 0: tạo 11 issue công việc #11 → #21, là sub-issue của #3. |
 | 28/11/2026 | Tạo issue theo dõi cho từng sprint: #3 (Sprint 0) → #10 (Sprint 7). |
-| 29/11/2026 | Hoàn thành thiết kế kiến trúc tổng thể (`docs/architecture/overview.md`): cấu trúc monorepo, module backend, xác thực, tác vụ nền với outbox, triển khai. |
+| 29/11/2026 | Thêm việc #29 (quy ước đặt tên và viết mã) vào Sprint 0, làm trước #14, #15, #16. |
+| 29/11/2026 | Viết đề xuất kiến trúc tổng thể (`docs/architecture/overview.md`), chờ hai thành viên thống nhất: Monolith mô-đun, backend theo module và phân lớp, frontend theo module với Atomic Design và tách logic, giao diện; dữ liệu, API, luồng mượn sách, bảo mật, vận hành, triển khai. |
 | 28/11/2026 | ADR-0002: chọn TypeORM 1.x làm ORM; thử nghiệm khóa dòng, partial unique index, migration quay lui và `unaccent` trên PostgreSQL 18 đều đạt. |
 | 28/11/2026 | ADR-0001: đổi cơ sở dữ liệu từ MySQL sang PostgreSQL 18; Docker chỉ dùng khi phát triển; email gửi qua dịch vụ SMTP bên ngoài. |
 | 28/11/2026 | Chốt công nghệ: nginx, Next.js, NestJS, MySQL. Đổi cách tính sprint: kết thúc khi xong mọi issue, mục tiêu 3 ngày mỗi sprint; thêm thời gian dự kiến cho từng sprint. |
