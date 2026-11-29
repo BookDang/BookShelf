@@ -182,6 +182,7 @@ Entity và thuộc tính trong mã đặt theo mục 4 (`LoanItem.copyId`); **na
 | Cột | `snake_case` | `member_code`, `copy_code` |
 | Khóa chính | `id` | |
 | Khóa ngoại | `<bảng-số-ít>_id` | `loan_id`, `copy_id`, `account_id` |
+| Khóa ngoại theo vai trò | `<vai-trò>_<bảng-số-ít>_id` khi cột trỏ tới bảng khác với một vai trò cụ thể, nhất là khi một bảng có nhiều khóa ngoại tới cùng một bảng. Trong entity, đặt tên quan hệ theo vai trò (`changedByAccount`); naming strategy tự sinh tên cột | `changed_by_account_id`, `cancelled_by_account_id`, `transferred_from_loan_id` |
 | Cột thời điểm | `<việc>_at`, kiểu `timestamptz` | `created_at`, `updated_at`, `due_at`, `returned_at` |
 | Cột boolean | `is_`, `has_` | `is_overdue_on_return` |
 | Cột trạng thái | `status`, giá trị theo mục 4.2 | `status = 'ON_LOAN'` |
