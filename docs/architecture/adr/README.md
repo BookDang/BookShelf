@@ -6,9 +6,10 @@ ADR (Architecture Decision Record) ghi lại một quyết định kỹ thuật 
 
 | Số | Tiêu đề | Trạng thái | Ngày | Issue |
 |---|---|---|---|---|
-| [0001](0001-tech-stack.md) | Bộ công nghệ cho MVP | Đã chấp nhận | 28/11/2026 | #11 |
+| [0001](0001-tech-stack.md) | Bộ công nghệ cho MVP | Đã chấp nhận; định tuyến reverse proxy thay bởi [0004](0004-nextjs-gateway.md) | 28/11/2026 | #11 |
 | [0002](0002-orm.md) | ORM và công cụ migration | Đã chấp nhận | 28/11/2026 | #12 |
 | [0003](0003-tanstack-query.md) | Dùng TanStack Query và mô hình xử lý lỗi theo tầng ở giao diện | Đã chấp nhận | 29/11/2026 | #45 |
+| [0004](0004-nextjs-gateway.md) | Next.js là cổng duy nhất, chuyển tiếp mỏng `/api` tới NestJS | Đã chấp nhận | 29/11/2026 | #45 |
 
 ## Khi nào cần viết ADR
 
