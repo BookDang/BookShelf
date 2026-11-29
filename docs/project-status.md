@@ -1,4 +1,4 @@
-# Tiến độ dự án — BookShelfundefined[#11](https://github.com/BookDang/BookShelf/issues/11), [#12](https://github.com/BookDang/BookShelf/issues/12) |undefined[#13](https://github.com/BookDang/BookShelf/issues/13) |undefined[#14](https://github.com/BookDang/BookShelf/issues/14) |undefined[#15](https://github.com/BookDang/BookShelf/issues/15) |undefined[#19](https://github.com/BookDang/BookShelf/issues/19) |undefined[#16](https://github.com/BookDang/BookShelf/issues/16) |undefined[#17](https://github.com/BookDang/BookShelf/issues/17), [#18](https://github.com/BookDang/BookShelf/issues/18) |undefined[#21](https://github.com/BookDang/BookShelf/issues/21) |undefined[#20](https://github.com/BookDang/BookShelf/issues/20) |
+# Tiến độ dự án — BookShelf
 
 > **Cập nhật lần cuối:** 29/11/2026  
 > **Mô hình phát triển:** Agile (Scrum). Sprint kết thúc khi hoàn thành mọi issue của sprint; mục tiêu mỗi sprint là 3 ngày  
