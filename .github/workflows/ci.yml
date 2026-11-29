@@ -1,9 +1,9 @@
-# Checks every pull request into develop and main before it can be merged (NFR-06-03)
+# Checks every pull request before it can be merged (NFR-06-03), including
+# sub-issue pull requests into an issue branch
 name: CI
 
 on:
   pull_request:
-    branches: [develop, main]
 
 permissions:
   contents: read
@@ -23,20 +23,22 @@ jobs:
         # Same major version as the VPS (ADR-0001)
         image: postgres:18
         env:
-          POSTGRES_USER: bookshelf
-          POSTGRES_PASSWORD: bookshelf
-          POSTGRES_DB: bookshelf_test
+          POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U bookshelf -d bookshelf_test"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
 
+    # CI-only throwaway database and passwords; not real secrets
     env:
-      # CI-only throwaway database; not a real secret
-      DATABASE_URL: postgres://bookshelf:bookshelf@localhost:5432/bookshelf_test
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      DATABASE_URL: postgres://bookshelf_app:app@localhost:5432/bookshelf
+      DATABASE_MIGRATOR_URL: postgres://bookshelf_migrator:migrator@localhost:5432/bookshelf
 
     steps:
       - uses: actions/checkout@v7
@@ -52,13 +54,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Check PostgreSQL extensions
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-            -c "CREATE EXTENSION IF NOT EXISTS unaccent" \
-            -c "CREATE EXTENSION IF NOT EXISTS pg_trgm" \
-            -c "SELECT version()"
-
       - name: Format
         run: pnpm format:check
 
@@ -68,8 +63,41 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Build
+        run: pnpm build
+
+      # Accounts and rights: docs/architecture/database.md section 6
+      - name: Prepare database
+        run: |
+          psql -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE bookshelf_migrator LOGIN PASSWORD 'migrator'" \
+            -c "CREATE ROLE bookshelf_app LOGIN PASSWORD 'app'" \
+            -c "CREATE DATABASE bookshelf OWNER bookshelf_migrator"
+          psql -v ON_ERROR_STOP=1 -d bookshelf \
+            -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC" \
+            -c "GRANT USAGE ON SCHEMA public TO bookshelf_app"
+          test "$(psql -tA -c "SELECT count(*) FROM pg_available_extensions WHERE name IN ('unaccent', 'pg_trgm')")" = 2
+
+      # Run, revert and run again so the latest down() is checked too
+      # (database.md section 8). The app was built by the Build step.
+      - name: Migrate empty database
+        working-directory: apps/api
+        run: |
+          pnpm exec typeorm -d dist/database/data-source.js migration:run
+          pnpm exec typeorm -d dist/database/data-source.js migration:revert
+          pnpm exec typeorm -d dist/database/data-source.js migration:run
+
+      # After migrating, so tests can use the database
       - name: Test
         run: pnpm test
 
-      - name: Build
-        run: pnpm build
+      # The built app connects as bookshelf_app and reports PostgreSQL as OK
+      - name: Smoke test
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/api/health; then exit 0; fi
+            sleep 1
+          done
+          cat api.log
+          exit 1
