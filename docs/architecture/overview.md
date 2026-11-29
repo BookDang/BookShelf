@@ -508,6 +508,7 @@ erDiagram
   ACCOUNT ||--o{ SESSION : "có"
   ACCOUNT ||--o{ AUTH_TOKEN : "có"
   ACCOUNT |o--o| MEMBER : "liên kết"
+  MEMBER ||--o{ MEMBER_STATUS_CHANGE : "thay đổi trạng thái"
   TITLE }o--o{ AUTHOR : "tác giả"
   TITLE }o--o{ CATEGORY : "thể loại"
   TITLE }o--o| PUBLISHER : "nhà xuất bản"
@@ -530,13 +531,13 @@ erDiagram
 | `ACCOUNT`, `SESSION`, `AUTH_TOKEN` | Tài khoản; phiên đăng nhập; token kích hoạt và khôi phục mật khẩu | `auth` |
 | `TITLE`, `AUTHOR`, `CATEGORY`, `PUBLISHER` | Đầu sách và danh mục phụ | `catalog` |
 | `COPY`, `LOCATION`, `COPY_STATUS_CHANGE` | Bản sách, vị trí, các lần thay đổi trạng thái | `inventory` |
-| `MEMBER` | Hồ sơ độc giả; liên kết tối đa một tài khoản qua khóa ngoại lưu ở hồ sơ (BR-01-09, mục 5.3 quy tắc 6) | `members` |
+| `MEMBER`, `MEMBER_STATUS_CHANGE` | Hồ sơ độc giả, liên kết tối đa một tài khoản qua khóa ngoại lưu ở hồ sơ (BR-01-09, mục 5.3 quy tắc 6); các lần thay đổi trạng thái thành viên (BR-04-08) | `members` |
 | `LOAN`, `LOAN_ITEM` | Phiếu mượn và lượt mượn; phiếu mới liên kết phiếu gốc khi chuyển phiếu (BR-05-19) | `loans` |
 | `LOAN_POLICY`, `LOAN_POLICY_CHANGE` | Chính sách mượn trả và các lần thay đổi | `loan-policies` |
 | `AUDIT_LOG`, `IDEMPOTENCY_KEY` | Nhật ký kiểm toán; kết quả của yêu cầu đã xử lý | `common` |
 | `OUTBOX_EMAIL` | Email chờ gửi và trạng thái gửi | `mail` |
 
-Trạng thái và chuyển trạng thái của từng đối tượng theo mục 2 của [Business Rules](../requirements/business-rules.md). Tên đối tượng theo bảng thuật ngữ, tên bảng và giá trị trạng thái theo [Quy ước đặt tên và viết mã](../development/coding-conventions.md). Sơ đồ chi tiết (cột, kiểu, index) làm trong #14.
+Trạng thái và chuyển trạng thái của từng đối tượng theo mục 2 của [Business Rules](../requirements/business-rules.md). Tên đối tượng theo bảng thuật ngữ, tên bảng và giá trị trạng thái theo [Quy ước đặt tên và viết mã](../development/coding-conventions.md). Sơ đồ chi tiết (bảng, cột, kiểu, ràng buộc, index) ở [Thiết kế cơ sở dữ liệu](database.md).
 
 ### 7.2. Nguyên tắc dữ liệu
 
@@ -546,8 +547,8 @@ Trạng thái và chuyển trạng thái của từng đối tượng theo mục
 | Ràng buộc duy nhất, khóa ngoại, `CHECK` trạng thái và partial unique index (lượt mượn đang hiệu lực) đặt ở cơ sở dữ liệu | NFR-10-01, NFR-10-05, BR-03-05, P3 |
 | Không xóa vật lý dữ liệu có lịch sử; loại bỏ bằng trạng thái | NFR-10-02 |
 | Chuyển trạng thái bản sách chỉ qua `InventoryService`, theo bảng chuyển trạng thái hợp lệ | BR-03-12 |
-| Hai tài khoản cơ sở dữ liệu: **migrator** (sở hữu schema, chạy migration) và **app** (chỉ đọc ghi dữ liệu, không có quyền DDL, không có quyền `UPDATE`, `DELETE` trên nhật ký kiểm toán) | NFR-05-08, NFR-10 |
-| Tìm kiếm không dấu dùng `unaccent` và index `pg_trgm` (cách làm cụ thể trong #14) | FR mục 4.10, ADR-0002 |
+| Hai tài khoản cơ sở dữ liệu: **migrator** (sở hữu schema, chạy migration) và **app** (chỉ đọc ghi dữ liệu, không có quyền DDL, không có quyền `UPDATE`, `DELETE` trên nhật ký kiểm toán); chi tiết ở [database.md](database.md) mục 6 | NFR-05-08, NFR-10 |
+| Tìm kiếm không dấu dùng `unaccent` và index `pg_trgm` qua hàm bọc bất biến `normalize_search_text` ([database.md](database.md) mục 5) | FR mục 4.10, ADR-0002 |
 | Ảnh bìa (US-02-08, mức Could) lưu trên đĩa VPS, ngoài thư mục mã nguồn, được nginx phục vụ; cơ sở dữ liệu chỉ lưu đường dẫn; nằm trong phạm vi sao lưu | NFR-05-09, NFR-11 |
 
 ## 8. Giao tiếp API
