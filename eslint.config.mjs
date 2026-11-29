@@ -64,6 +64,14 @@ const noDefaultExport = {
   selector: "ExportDefaultDeclaration",
   message: "Use named exports (coding conventions 4.4).",
 };
+// The API runs as ESM: a single-object relation typed with the entity class
+// makes emitted decorator metadata touch that class before it is initialised
+// when two entity files import each other (docs/architecture/database.md DB11)
+const relationType = {
+  selector:
+    "PropertyDefinition:has(Decorator > CallExpression[callee.name=/^(ManyToOne|OneToOne)$/]) > TSTypeAnnotation > :not(TSTypeReference[typeName.name='Relation'], TSUnionType:has(TSTypeReference[typeName.name='Relation']))",
+  message: "Type @ManyToOne and @OneToOne properties as Relation<Entity> (database.md DB11).",
+};
 
 // Section 4.4 and overview 6.3: other features are imported only through their index.ts
 const FEATURES_DIR = "apps/web/src/features";
@@ -119,6 +127,10 @@ export default defineConfig([
       "@typescript-eslint/no-non-null-assertion": "error",
       "no-restricted-syntax": ["error", noEnum, noDefaultExport],
     },
+  },
+  {
+    files: ["apps/api/src/**/*.ts"],
+    rules: { "no-restricted-syntax": ["error", noEnum, noDefaultExport, relationType] },
   },
   {
     files: NEXT_DEFAULT_EXPORT_FILES,
