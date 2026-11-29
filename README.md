@@ -12,4 +12,5 @@ Hệ thống quản lý thư viện trên nền tảng web: quản lý danh mụ
   - [Quy tắc nghiệp vụ](docs/requirements/business-rules.md)
 - [Kiến trúc tổng thể](docs/architecture/overview.md) — cấu trúc mã nguồn, module, xác thực, tác vụ nền, triển khai.
 - [Quyết định kiến trúc (ADR)](docs/architecture/adr/README.md) — các quyết định kỹ thuật quan trọng và lý do.
+- [Quy ước đặt tên và viết mã](docs/development/coding-conventions.md) — tên tệp, biến, class, API, bảng, cột, biến môi trường; import, chú thích, định dạng.
 - [Quy trình làm việc với Git](CONTRIBUTING.md) — đặt tên nhánh, quy tắc commit, Pull Request và review.
