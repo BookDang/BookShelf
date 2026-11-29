@@ -158,7 +158,7 @@ Phiếu mượn dùng `OPEN` chứ không dùng `ON_LOAN` dù nhãn tiếng Vi�
 | Thời điểm trong JSON | Chuỗi ISO 8601 theo UTC; tên trường kết thúc bằng `At` | `createdAt`, `dueAt`, `returnedAt` |
 | Ngày không có giờ trong JSON | Chuỗi `YYYY-MM-DD`; tên trường kết thúc bằng `Date` | `fromDate`, `toDate` |
 | Header tự định nghĩa | `Kebab-Case` theo chuẩn HTTP | `Idempotency-Key` |
-| Mã lỗi nghiệp vụ | `UPPER_SNAKE_CASE`, mô tả lỗi (danh sách cụ thể trong #15) | `COPY_NOT_ELIGIBLE`, `MEMBER_HAS_OVERDUE_ITEMS` |
+| Mã lỗi nghiệp vụ | `UPPER_SNAKE_CASE`, mô tả lỗi. Mã chung và mã HTTP tương ứng: [Quy ước API](../architecture/api-conventions.md) mục 6 | `COPY_NOT_ELIGIBLE`, `MEMBER_HAS_OVERDUE_ITEMS` |
 
 ## 6. Giao diện
 
