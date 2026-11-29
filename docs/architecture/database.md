@@ -18,8 +18,9 @@ Tài liệu này chi tiết hóa mô hình khái niệm ở mục 7.1 của over
 | DB6 | **Cột `version`** (`integer`, TypeORM `@VersionColumn`) cho các bảng được người dùng sửa qua biểu mẫu. Request cập nhật gửi kèm `version`; lệch thì từ chối | GEN-06 |
 | DB7 | **Cột `created_at`, `updated_at`** (`timestamptz NOT NULL DEFAULT now()`) cho bảng có dữ liệu thay đổi được; bảng chỉ ghi thêm (lịch sử, nhật ký) chỉ có cột thời điểm của sự kiện | Truy vết |
 | DB8 | **Khóa ngoại theo vai trò:** khi cột trỏ tới bảng khác với vai trò cụ thể, tên cột là `<vai-trò>_<bảng-số-ít>_id`, ví dụ `changed_by_account_id`, `cancelled_by_account_id`. Khóa ngoại thông thường giữ dạng `<bảng-số-ít>_id` (quy ước mục 7) | Một bảng có thể có nhiều khóa ngoại tới `accounts` (người lập, người hủy) |
-| DB9 | **Tên ràng buộc và index** đặt tường minh theo quy ước mục 7 (`pk_`, `fk_`, `uq_`, `idx_`, `ck_`), trong decorator hoặc migration | Tên do TypeORM tự sinh là mã băm khó đọc |
+| DB9 | **Tên ràng buộc và index** theo quy ước mục 7 (`pk_`, `fk_`, `uq_`, `idx_`, `ck_`). Naming strategy của TypeORM (`snake-naming.strategy.ts`) tự đặt tên cột, khóa chính, khóa ngoại, ràng buộc duy nhất và index thường. **Phải khai báo tay:** tên bảng trong `@Entity("…")`; tên cột của bảng nối trong `@JoinTable({ joinColumn, inverseJoinColumn })`; tên `CHECK` (`@Check("ck_…", …)`). Thiếu thì naming strategy báo lỗi. **Index duy nhất** (kể cả partial) luôn đặt tên tay `@Index("uq_…", …)`; naming strategy không phân biệt được index duy nhất nên sẽ đặt `idx_…`, người review kiểm tra | Tên do TypeORM tự sinh là mã băm khó đọc; tên bảng số nhiều và tên cột bảng nối dạng `<bảng-số-ít>_id` không suy ra tự động được |
 | DB10 | **Ràng buộc chéo bảng** không biểu diễn được bằng ràng buộc của PostgreSQL (email không trùng giữa tài khoản và hồ sơ độc giả — BR-04-11; luôn còn một quản trị viên hoạt động — BR-01-12) được kiểm tra ở Service trong giao dịch, có khóa: `pg_advisory_xact_lock(hashtext(email))` trước khi kiểm tra email; khóa các tài khoản quản trị viên hoạt động trước khi khóa hoặc đổi vai trò | Tránh hai thao tác đồng thời cùng vượt qua kiểm tra |
+| DB11 | **Quan hệ một đối tượng trong entity** (`@ManyToOne`, `@OneToOne`) khai báo kiểu `Relation<Entity>`, ví dụ `account: Relation<Account>`. ESLint báo lỗi nếu thiếu. Quan hệ dạng mảng (`@OneToMany`, `@ManyToMany`) viết bình thường | API chạy ESM (NestJS 12). Khi hai tệp entity import lẫn nhau, kiểu khai báo thẳng bằng class được ghi vào metadata ngay lúc nạp tệp, trước khi class kia được khởi tạo, gây lỗi `Cannot access '<Entity>' before initialization` tùy thứ tự nạp. `Relation<…>` làm metadata ghi `Object`, nạp theo thứ tự nào cũng chạy |
 
 ## 2. Danh sách bảng theo module và sprint
 
@@ -562,7 +563,7 @@ Theo overview mục 7.2, ứng dụng dùng hai tài khoản PostgreSQL với t�
 | Tài khoản | Dùng bởi | Quyền |
 |---|---|---|
 | `bookshelf_migrator` | TypeORM CLI khi chạy migration (bước triển khai riêng — ADR-0002 quy ước 2) | Sở hữu cơ sở dữ liệu và mọi đối tượng trong schema `public`; được chạy DDL |
-| `bookshelf_app` | Ứng dụng NestJS | `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên bảng; dùng sequence; gọi hàm. **Không** có quyền DDL. Trên `audit_logs` chỉ `SELECT`, `INSERT`. Không có quyền trên bảng lịch sử migration của TypeORM |
+| `bookshelf_app` | Ứng dụng NestJS | `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên bảng; dùng sequence; gọi hàm. **Không** có quyền DDL. Trên `audit_logs` chỉ `SELECT`, `INSERT`. Không có quyền trên bảng lịch sử migration của TypeORM (`typeorm_migrations`) và sequence của nó |
 
 **Tạo tài khoản** cần quyền superuser, làm một lần cho mỗi môi trường, ngoài migration:
 
@@ -593,8 +594,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO bookshelf
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO bookshelf_app;
 -- NFR-05-08: the audit log cannot be changed through the application
 REVOKE UPDATE, DELETE ON audit_logs FROM bookshelf_app;
--- The app never touches the migration history (table name set in #33)
-REVOKE ALL ON <migration-history-table> FROM bookshelf_app;
+-- The app never touches the migration history (name set in database-options.ts).
+-- TypeORM creates that table with a SERIAL id, so its sequence was granted above too.
+REVOKE ALL ON typeorm_migrations FROM bookshelf_app;
+REVOKE ALL ON SEQUENCE typeorm_migrations_id_seq FROM bookshelf_app;
 ```
 
 Quyền `EXECUTE` trên hàm mặc định cấp cho `PUBLIC` nên `normalize_search_text` dùng được ngay.
@@ -613,3 +616,34 @@ Quyền `EXECUTE` trên hàm mặc định cấp cho `PUBLIC` nên `normalize_se
 | NFR-05-01, NFR-05-05, overview mục 10: chỉ lưu mã băm | `accounts.password_hash`, `sessions.token_hash`, `auth_tokens.token_hash`; `ck_outbox_emails_body_cleared` |
 | NFR-05-08: nhật ký kiểm toán không sửa, xóa được qua ứng dụng | Mục 6 |
 | FR mục 4.10: tìm kiếm không dấu | Mục 5 |
+
+## 8. Làm việc với migration
+
+**Chuẩn bị:** PostgreSQL đang chạy với hai tài khoản ở mục 6 (#17 dựng sẵn khi phát triển); `apps/api/.env` có `DATABASE_MIGRATOR_URL` (xem `apps/api/.env.example`).
+
+**Lệnh**, chạy trong `apps/api` (từ thư mục gốc thì thêm `pnpm --filter @bookshelf/api`):
+
+| Lệnh | Việc |
+|---|---|
+| `pnpm migration:generate <TênPascalCase>` | Build, so sánh entity với cơ sở dữ liệu hiện tại, sinh `src/database/migrations/<timestamp>-<Tên>.ts` và định dạng bằng Prettier. Không có thay đổi thì báo lỗi và không sinh tệp |
+| `pnpm migration:run` | Build rồi chạy mọi migration đang chờ trong một giao dịch |
+| `pnpm migration:revert` | Build rồi quay lui migration gần nhất |
+
+TypeORM CLI chạy trên bản build (`dist/`) vì Node không nạp được decorator từ tệp TypeScript; cả ba lệnh tự build trước nên không dùng nhầm bản build cũ. CLI kết nối bằng `bookshelf_migrator`, cùng cấu hình với ứng dụng (`database-options.ts`).
+
+**Quy trình khi thay đổi cấu trúc:**
+
+1. Sửa tài liệu này nếu cấu trúc khác thiết kế (bảng, cột, ràng buộc, index).
+2. Viết hoặc sửa entity theo tài liệu này; khai báo tên theo DB9, kiểu quan hệ theo DB11.
+3. `pnpm migration:generate <Tên>`, ví dụ `CreateAccounts`, `AddLocationToCopies`.
+4. **Đọc lại và chỉnh tay** migration (ADR-0002 quy ước 2): bổ sung phần decorator không khai báo được (extension, hàm SQL, index biểu thức như `lower(name)` hay index trigram, cấp quyền, dữ liệu khởi tạo); kiểm tra tên ràng buộc, kiểu cột, `down()` quay lui đúng.
+5. `pnpm migration:run`, rồi `pnpm migration:revert` và `pnpm migration:run` lại để chắc `down()` chạy được.
+6. Commit migration cùng entity và tài liệu trong cùng PR.
+
+**Không sửa migration đã merge vào `develop`:** môi trường khác có thể đã chạy nó. Muốn đổi thì viết migration mới.
+
+**Khi triển khai:** ứng dụng đã được build, nên chạy thẳng TypeORM CLI trên bản build, không dùng `pnpm migration:run` (lệnh này gọi `nest build`, cần công cụ phát triển trên máy chủ). Chạy trong `apps/api`, với `DATABASE_MIGRATOR_URL` của tài khoản `bookshelf_migrator`, như một bước riêng trước khi khởi động lại ứng dụng (ADR-0002 quy ước 2; script triển khai trong #18):
+
+```bash
+pnpm exec typeorm -d dist/database/data-source.js migration:run
+```
