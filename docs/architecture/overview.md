@@ -142,7 +142,7 @@ bookshelf/
 │           ├── common/         # Thành phần dùng chung
 │           ├── database/       # Cấu hình TypeORM, migration
 │           ├── mail/           # Gửi email, outbox
-│           ├── auth/  catalog/  inventory/  members/  loans/  policies/   # Module nghiệp vụ
+│           ├── auth/  catalog/  inventory/  members/  loans/  loan-policies/   # Module nghiệp vụ
 │           ├── search/  reports/                                           # Module chỉ đọc
 │           ├── jobs/           # Lịch chạy tác vụ nền
 │           └── cli/            # Công cụ dòng lệnh
@@ -166,8 +166,8 @@ Cấu hình công cụ (tsconfig, ESLint, script) được hiện thực trong #
 
 | Lớp | Trách nhiệm | Được làm | Không được làm |
 |---|---|---|---|
-| **Controller** | Nhận HTTP request, trả response | Khai báo route, vai trò được phép (`@Roles`), nhận dữ liệu đã được pipe kiểm tra, gọi Service | Chứa nghiệp vụ; gọi Repository; mở giao dịch |
-| **Service** | Nghiệp vụ | Hiện thực Business Rules, mở giao dịch, khóa dòng, gọi Service của module khác, ghi nhật ký kiểm toán | Đọc request/response HTTP; dùng Repository của module khác |
+| **Controller** | Nhận HTTP request, trả response | Khai báo route, vai trò được phép (`@Roles`), nhận dữ liệu đã được pipe kiểm tra, gọi Service, chuyển kết quả sang response bằng hàm trong `<module>.mapper.ts` | Chứa nghiệp vụ; gọi Repository; mở giao dịch; trả entity trực tiếp |
+| **Service** | Nghiệp vụ | Hiện thực Business Rules, mở giao dịch, khóa dòng, gọi Service của module khác, ghi nhật ký kiểm toán; trả về entity cho Controller | Đọc request/response HTTP; dùng Repository của module khác |
 | **Repository / Entity** | Truy cập dữ liệu | Entity TypeORM của module; Repository do TypeORM cung cấp; truy vấn phức tạp đặt trong Service hoặc lớp truy vấn riêng của module | Chứa nghiệp vụ |
 
 **Bên trong một module** (ví dụ `loans/`):
@@ -177,6 +177,7 @@ loans/
 ├── loans.module.ts
 ├── loans.controller.ts         # Lớp Controller
 ├── loans.service.ts            # Lớp Service
+├── loans.mapper.ts             # Chuyển entity sang response (toLoanResponse...)
 ├── entities/                   # Lớp Entity (loan.entity.ts, loan-item.entity.ts)
 └── loans.service.spec.ts       # Kiểm thử
 ```
@@ -188,7 +189,7 @@ Module nghiệp vụ được chia theo epic trong [User Stories](../requirement
 | Module | Epic | Phạm vi | Yêu cầu | Dữ liệu sở hữu |
 |---|---|---|---|---|
 | `auth` | EP-01 Quản lý tài khoản | Tài khoản, vai trò, phiên đăng nhập, kích hoạt, khôi phục mật khẩu, khóa tài khoản | FR-01 | Tài khoản, phiên, token kích hoạt và khôi phục |
-| `policies` | EP-01 (US-01-10) | Chính sách mượn trả và lịch sử thay đổi | FR-09 | Chính sách, lịch sử chính sách |
+| `loan-policies` | EP-01 (US-01-10) | Chính sách mượn trả và các lần thay đổi | FR-09 | Chính sách mượn trả, các lần thay đổi chính sách |
 | `catalog` | EP-02 Quản lý danh mục sách | Đầu sách, tác giả, thể loại, nhà xuất bản, trạng thái lưu hành | FR-02 | Đầu sách, tác giả, thể loại, nhà xuất bản |
 | `inventory` | EP-03 Quản lý kho sách | Bản sách, vị trí, chuyển trạng thái bản sách (BR mục 2.3), lịch sử trạng thái | FR-03 | Bản sách, vị trí, lịch sử trạng thái |
 | `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả, điều kiện mượn | FR-04 | Hồ sơ độc giả |
@@ -209,7 +210,7 @@ Module hạ tầng, không thuộc epic nào:
 flowchart TD
   loans --> inventory
   loans --> members
-  loans --> policies
+  loans --> loanPolicies["loan-policies"]
   inventory --> catalog
   members --> auth
   auth --> mail
@@ -229,6 +230,7 @@ Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều p
 4. **Không có phụ thuộc vòng.** Phụ thuộc chỉ đi theo chiều mũi tên trong sơ đồ.
 5. Module chỉ export Service; không export Repository (ADR-0002).
 6. **Liên kết tài khoản và hồ sơ độc giả** (BR-01-09) lưu ở hồ sơ độc giả, dưới dạng khóa ngoại tới tài khoản, thuộc `members`. `auth` không biết gì về hồ sơ độc giả: khi tạo hồ sơ có tài khoản, `MembersService` gọi `AuthService` để tạo tài khoản rồi lưu liên kết. API dành cho độc giả (sách đang mượn, lịch sử, hồ sơ của mình) tra hồ sơ từ tài khoản đang đăng nhập qua `MembersService.findByAccountId(...)`. Nhờ vậy phụ thuộc chỉ đi một chiều `members → auth`, không thành vòng.
+7. **Đường dẫn `/api/me`** thuộc module sở hữu tài nguyên: `GET /api/me`, `PATCH /api/me` (tài khoản đang đăng nhập) thuộc `auth`; `/api/me/member` thuộc `members`; `/api/me/loans` thuộc `loans`. Không tạo module riêng cho `/api/me`.
 
 ### 5.4. Thành phần dùng chung (`common`)
 
@@ -303,7 +305,7 @@ Mỗi module giao diện tương ứng một module API và chỉ gọi module A
 | `search` | Tra cứu, chi tiết sách | `/`, `/books/[id]` | Độc giả | `search` | US-07-01, US-07-02 |
 | | Tra cứu cho nhân viên, gồm cả sách ngừng lưu hành | `/staff/search` | Thủ thư, quản trị viên | `search` | US-07-03 |
 | `reports` | Báo cáo kho, mượn trả, quá hạn, độc giả, sách mượn nhiều nhất | `/staff/reports/...` | Thủ thư, quản trị viên | `reports` | US-08-01 → US-08-05 |
-| `policies` | Chính sách mượn trả và lịch sử thay đổi | `/staff/policies` | Quản trị viên | `policies` | US-01-10 |
+| `loan-policies` | Chính sách mượn trả và các lần thay đổi | `/staff/loan-policies` | Quản trị viên | `loan-policies` | US-01-10 |
 
 Ba story không có màn hình riêng: US-01-02 (đăng xuất) là nút trên layout; US-01-12 (khởi tạo quản trị viên đầu tiên) chạy bằng dòng lệnh (mục 12); US-03-06 (kiểm kê theo đợt, mức Could) chưa làm trong MVP.
 
@@ -485,7 +487,7 @@ Dữ liệu theo người dùng không được cache. Không dùng thư viện 
 ### 6.6. Đăng nhập và phân quyền trên giao diện
 
 - `middleware.ts` chỉ kiểm tra có cookie phiên hay không; không có thì chuyển về `/login` kèm đường dẫn để quay lại.
-- Layout khu vực độc giả và nhân viên gọi `GET /api/auth/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
+- Layout khu vực độc giả và nhân viên gọi `GET /api/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
 - Sau khi đăng nhập, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff`. Nhân viên mở `/` cũng được chuyển tới `/staff`.
 - Ẩn nút và menu theo vai trò chỉ để giao diện gọn; quyền thật sự do API kiểm tra (nguyên tắc P1).
 
@@ -505,36 +507,36 @@ Dữ liệu theo người dùng không được cache. Không dùng thư viện 
 erDiagram
   ACCOUNT ||--o{ SESSION : "có"
   ACCOUNT ||--o{ AUTH_TOKEN : "có"
-  ACCOUNT |o--o| MEMBER_PROFILE : "liên kết"
+  ACCOUNT |o--o| MEMBER : "liên kết"
   TITLE }o--o{ AUTHOR : "tác giả"
   TITLE }o--o{ CATEGORY : "thể loại"
   TITLE }o--o| PUBLISHER : "nhà xuất bản"
   TITLE ||--o{ COPY : "có"
   LOCATION ||--o{ COPY : "chứa"
-  COPY ||--o{ COPY_STATUS_HISTORY : "lịch sử"
-  MEMBER_PROFILE ||--o{ LOAN : "mượn"
+  COPY ||--o{ COPY_STATUS_CHANGE : "thay đổi trạng thái"
+  MEMBER ||--o{ LOAN : "mượn"
   ACCOUNT ||--o{ LOAN : "thủ thư lập"
   LOAN ||--|{ LOAN_ITEM : "gồm"
   COPY ||--o{ LOAN_ITEM : "được mượn"
   LOAN |o--o| LOAN : "chuyển từ"
-  POLICY ||--o{ POLICY_HISTORY : "lịch sử"
+  LOAN_POLICY ||--o{ LOAN_POLICY_CHANGE : "thay đổi"
   ACCOUNT ||--o{ AUDIT_LOG : "thực hiện"
   ACCOUNT ||--o{ IDEMPOTENCY_KEY : "gửi yêu cầu"
-  ACCOUNT ||--o{ EMAIL_OUTBOX : "nhận email"
+  ACCOUNT ||--o{ OUTBOX_EMAIL : "nhận email"
 ```
 
 | Đối tượng | Ý nghĩa | Module sở hữu |
 |---|---|---|
 | `ACCOUNT`, `SESSION`, `AUTH_TOKEN` | Tài khoản; phiên đăng nhập; token kích hoạt và khôi phục mật khẩu | `auth` |
 | `TITLE`, `AUTHOR`, `CATEGORY`, `PUBLISHER` | Đầu sách và danh mục phụ | `catalog` |
-| `COPY`, `LOCATION`, `COPY_STATUS_HISTORY` | Bản sách, vị trí, lịch sử trạng thái | `inventory` |
-| `MEMBER_PROFILE` | Hồ sơ độc giả; liên kết tối đa một tài khoản qua khóa ngoại lưu ở hồ sơ (BR-01-09, mục 5.3 quy tắc 6) | `members` |
+| `COPY`, `LOCATION`, `COPY_STATUS_CHANGE` | Bản sách, vị trí, các lần thay đổi trạng thái | `inventory` |
+| `MEMBER` | Hồ sơ độc giả; liên kết tối đa một tài khoản qua khóa ngoại lưu ở hồ sơ (BR-01-09, mục 5.3 quy tắc 6) | `members` |
 | `LOAN`, `LOAN_ITEM` | Phiếu mượn và lượt mượn; phiếu mới liên kết phiếu gốc khi chuyển phiếu (BR-05-19) | `loans` |
-| `POLICY`, `POLICY_HISTORY` | Chính sách mượn trả và lịch sử thay đổi | `policies` |
+| `LOAN_POLICY`, `LOAN_POLICY_CHANGE` | Chính sách mượn trả và các lần thay đổi | `loan-policies` |
 | `AUDIT_LOG`, `IDEMPOTENCY_KEY` | Nhật ký kiểm toán; kết quả của yêu cầu đã xử lý | `common` |
-| `EMAIL_OUTBOX` | Email chờ gửi và trạng thái gửi | `mail` |
+| `OUTBOX_EMAIL` | Email chờ gửi và trạng thái gửi | `mail` |
 
-Trạng thái và chuyển trạng thái của từng đối tượng theo mục 2 của [Business Rules](../requirements/business-rules.md). Sơ đồ chi tiết (cột, kiểu, index) làm trong #14.
+Trạng thái và chuyển trạng thái của từng đối tượng theo mục 2 của [Business Rules](../requirements/business-rules.md). Tên đối tượng theo bảng thuật ngữ, tên bảng và giá trị trạng thái theo [Quy ước đặt tên và viết mã](../development/coding-conventions.md). Sơ đồ chi tiết (cột, kiểu, index) làm trong #14.
 
 ### 7.2. Nguyên tắc dữ liệu
 
