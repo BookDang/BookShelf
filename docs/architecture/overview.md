@@ -1,127 +1,209 @@
-# Kiến trúc tổng thể — BookShelf
+# Kiến trúc hệ thống — BookShelf
 
-- **Trạng thái:** Đã thống nhất (cập nhật khi kiến trúc thay đổi)
+- **Trạng thái:** Đề xuất, chờ hai thành viên đọc và thống nhất (tiêu chí hoàn thành của #13). Chuyển thành "Đã thống nhất" khi PR của #13 được merge; sau đó cập nhật khi kiến trúc thay đổi
 - **Issue:** #13
-- **Dựa trên:** [ADR-0001 — Bộ công nghệ](adr/0001-tech-stack.md), [ADR-0002 — ORM và migration](adr/0002-orm.md)
+- **Dựa trên:** [ADR-0001 — Bộ công nghệ](adr/0001-tech-stack.md), [ADR-0002 — ORM và migration](adr/0002-orm.md), [yêu cầu hệ thống](../requirements/)
 
-Tài liệu mô tả cách các thành phần của hệ thống được ghép với nhau: cấu trúc mã nguồn, đường đi của một yêu cầu, cách chia module backend, xác thực, tác vụ nền và triển khai. Các quyết định chọn công nghệ nằm trong ADR; tài liệu này không lặp lại lý do chọn.
+Tài liệu xác định kiến trúc mà toàn bộ mã nguồn BookShelf phải tuân theo. **Mục 1 nêu kiến trúc được áp dụng**; các mục sau triển khai chi tiết theo đúng các lựa chọn đó. Lý do chọn công nghệ nằm trong ADR và không lặp lại ở đây.
 
-## 1. Tổng quan hệ thống
+## 1. Kiến trúc áp dụng
+
+BookShelf áp dụng kiến trúc **Monolith mô-đun (Modular Monolith)** theo mô hình **client–server**, triển khai trên **một máy chủ**:
+
+- Hệ thống gồm **hai ứng dụng**: giao diện web (`apps/web`, Next.js) và API (`apps/api`, NestJS), dùng chung **một cơ sở dữ liệu** PostgreSQL.
+- **Toàn bộ nghiệp vụ nằm trong API**, chia thành các **module theo nghiệp vụ**; mỗi module tổ chức theo **kiến trúc phân lớp**.
+- **Giao diện web không chứa nghiệp vụ**; được chia thành các **module giao diện theo nghiệp vụ** (feature-based), tương ứng với module của API.
+
+| Phạm vi | Kiến trúc và mẫu áp dụng | Quy tắc bắt buộc |
+|---|---|---|
+| Toàn hệ thống | **Monolith mô-đun**, client–server, một máy chủ | Một API duy nhất chứa nghiệp vụ; không tách dịch vụ riêng (microservice) |
+| Backend | **Module theo nghiệp vụ** + **kiến trúc phân lớp** trong mỗi module: Controller → Service → Repository/Entity | Mục 5 |
+| Frontend | **Module giao diện theo nghiệp vụ** (feature-based) trên Next.js App Router; Server Component để đọc, Client Component để tương tác. Component giao diện tổ chức theo **Atomic Design** (atoms → molecules → organisms → templates → pages) | Mục 6 |
+| Giao tiếp | **REST/JSON** qua HTTPS, cùng một tên miền sau **reverse proxy** (nginx); xác thực bằng **phiên đăng nhập lưu ở máy chủ** và cookie | Mục 8 |
+| Dữ liệu | **Một cơ sở dữ liệu dùng chung, mỗi bảng thuộc về đúng một module**; ràng buộc nghiệp vụ quan trọng được cơ sở dữ liệu chặn thêm một lớp | Mục 7 |
+| Nhất quán dữ liệu | **Giao dịch + khóa dòng bi quan** (pessimistic locking) cho mượn trả; **khóa lạc quan** (cột phiên bản) khi sửa qua form; **idempotency key** chống gửi trùng | Mục 5.4, 9 |
+| Tác vụ nền | **Transactional Outbox** cho email; tác vụ theo lịch chạy trong tiến trình API | Mục 11 |
+| Thành phần dùng chung | **Dependency Injection**, **Guard / Pipe / Exception Filter** của NestJS; **Repository** của TypeORM | Mục 5.4 |
+
+### 1.1. Sơ đồ kiến trúc
+
+```mermaid
+flowchart TB
+  B["Trình duyệt"] -- HTTPS --> N["nginx — HTTPS, định tuyến"]
+  N -- "/" --> W
+  N -- "/api" --> A
+  subgraph W["apps/web — Next.js: giao diện, không chứa nghiệp vụ"]
+    W1["app/ — định tuyến, trang"] --> W2["features/ — module giao diện<br/>api, model, hooks, components, screens"] --> W3["lib/api — bộ gọi HTTP dùng chung"]
+  end
+  W3 -- "REST/JSON" --> A
+  subgraph A["apps/api — NestJS: Monolith mô-đun"]
+    A0["Dùng chung: guard, pipe, filter, nhật ký kiểm toán"]
+    A1["Controller"] --> A2["Service — nghiệp vụ, giao dịch"] --> A3["Repository / Entity — TypeORM"]
+  end
+  A3 --> D[("PostgreSQL 18")]
+```
+
+### 1.2. Nguyên tắc kiến trúc
+
+| # | Nguyên tắc | Hệ quả khi viết mã |
+|---|---|---|
+| P1 | **API là nơi duy nhất chứa nghiệp vụ và kiểm tra quyền** | Giao diện chỉ hiển thị và gửi yêu cầu; mọi quy tắc trong Business Rules được hiện thực ở Service của API |
+| P2 | **Mỗi dữ liệu có đúng một module sở hữu** | Chỉ module sở hữu được ghi dữ liệu đó; module khác gọi qua Service (mục 5.3) |
+| P3 | **Bảo vệ hai lớp** cho ràng buộc quan trọng | Service kiểm tra trước; cơ sở dữ liệu chặn bằng ràng buộc (duy nhất, partial index, khóa ngoại, `CHECK`) |
+| P4 | **Giao dịch tường minh** cho nghiệp vụ nhiều bước | Service mở giao dịch; mọi thay đổi và nhật ký kiểm toán của thao tác nằm trong cùng giao dịch |
+| P5 | **Mặc định từ chối** | Mọi API cần đăng nhập, trừ route được đánh dấu công khai rõ ràng |
+| P6 | **Một nguồn sự thật cho kiểu dữ liệu và quy tắc kiểm tra đầu vào** | Định nghĩa một lần trong `packages/shared`, dùng ở cả web và API |
+| P7 | **Đơn giản trước, tách sau** | Không thêm thành phần hạ tầng (hàng đợi, cache, dịch vụ riêng) khi chưa có nhu cầu đo được |
+
+### 1.3. Không áp dụng
+
+| Kiến trúc hoặc kỹ thuật | Lý do không áp dụng |
+|---|---|
+| Microservices | Nhóm 2 người, 1 máy chủ, 200 người dùng đồng thời: chi phí vận hành nhiều dịch vụ lớn hơn lợi ích. Monolith mô-đun giữ ranh giới rõ để tách sau nếu cần |
+| Kiến trúc lục giác / Clean Architecture đầy đủ | Thêm nhiều lớp trừu tượng (port, adapter, use case) không cần thiết với một cơ sở dữ liệu và một ORM; phân lớp trong module là đủ |
+| CQRS, Event Sourcing | Nghiệp vụ là thao tác ghi đọc trực tiếp; module chỉ đọc (`search`, `reports`) đã tách phần đọc ở mức cần thiết |
+| Message broker (RabbitMQ, Kafka…) | Tác vụ nền ít và đơn giản; bảng outbox trong PostgreSQL đáp ứng được |
+| Máy chủ cache (Redis…) | Quy mô dữ liệu và người dùng nhỏ; PostgreSQL có index phù hợp đáp ứng mục tiêu hiệu năng |
+| Server Actions, lớp BFF trong Next.js | Tạo thêm một nơi chứa nghiệp vụ và cần bảo vệ (trái nguyên tắc P1) |
+| GraphQL | Một giao diện duy nhất, REST đơn giản hơn và đủ dùng |
+| Đánh phiên bản API (`/api/v1`) | API chỉ phục vụ giao diện của chính hệ thống, triển khai cùng lúc; thêm khi có ứng dụng bên ngoài |
+
+## 2. Bối cảnh hệ thống
 
 ```mermaid
 flowchart LR
-  admin([Quản trị viên]) --> browser
-  librarian([Thủ thư]) --> browser
-  member([Độc giả]) --> browser
-  browser[Trình duyệt] -- HTTPS --> nginx
-
-  subgraph VPS
-    nginx[nginx<br/>HTTPS, định tuyến]
-    web[apps/web<br/>Next.js]
-    api[apps/api<br/>NestJS]
-    db[(PostgreSQL 18)]
-    cli[CLI vận hành]
-    nginx -- "/" --> web
-    nginx -- "/api" --> api
-    web -- "gọi API phía máy chủ" --> api
-    api --> db
-    cli --> db
-  end
-
-  operator([Người vận hành]) -- SSH --> cli
-  api -- SMTP --> mail[Dịch vụ gửi email]
+  admin([Quản trị viên]) --> sys
+  librarian([Thủ thư]) --> sys
+  member([Độc giả]) --> sys
+  operator([Người vận hành]) -- "SSH, dòng lệnh" --> sys
+  sys["BookShelf"] -- SMTP --> mail["Dịch vụ gửi email"]
   mail --> inbox([Hộp thư người dùng])
+  sys -- "sao lưu mã hóa" --> storage[("Kho lưu trữ sao lưu")]
+  monitor["Dịch vụ theo dõi"] -- "GET /api/health" --> sys
 ```
 
-- Người dùng chỉ giao tiếp với **một tên miền** qua HTTPS. nginx chuyển `/api` tới NestJS, mọi đường dẫn khác tới Next.js.
-- Chỉ NestJS (và CLI vận hành) truy cập cơ sở dữ liệu. Next.js không kết nối thẳng tới PostgreSQL.
-- Email (kích hoạt tài khoản, khôi phục mật khẩu) gửi từ NestJS qua SMTP tới dịch vụ bên ngoài (ADR-0001).
+| Bên ngoài | Quan hệ với hệ thống |
+|---|---|
+| Quản trị viên, thủ thư, độc giả | Dùng hệ thống qua trình duyệt, theo vai trò (BR mục 2.2) |
+| Người vận hành | Triển khai, chạy migration, khởi tạo quản trị viên đầu tiên qua SSH; không phải vai trò trong ứng dụng |
+| Dịch vụ gửi email | Nhận email kích hoạt và khôi phục mật khẩu qua SMTP (ADR-0001; nhà cung cấp chốt trong #21) |
+| Kho lưu trữ sao lưu | Nhận bản sao lưu mã hóa, tách khỏi VPS (NFR-11-03) |
+| Dịch vụ theo dõi | Kiểm tra tình trạng hệ thống định kỳ, cảnh báo khi ngừng phản hồi (NFR-09-05) |
 
-## 2. Cấu trúc mã nguồn
+## 3. Các thành phần chạy
 
-Một repo (monorepo, pnpm workspace) gồm ba gói:
+| Thành phần | Công nghệ | Trách nhiệm | Lắng nghe |
+|---|---|---|---|
+| Reverse proxy | nginx | HTTPS, chuyển HTTP sang HTTPS, định tuyến `/api` và `/`, header bảo mật, giới hạn tần suất | `80`, `443` (công khai) |
+| Ứng dụng web | Next.js 16 (`output: "standalone"`) | Render giao diện; gọi API | `127.0.0.1:3000` |
+| API | NestJS 12 | Nghiệp vụ, kiểm tra quyền, tác vụ nền | `127.0.0.1:4000` |
+| Cơ sở dữ liệu | PostgreSQL 18 | Lưu trữ dữ liệu | `127.0.0.1:5432` |
+| Công cụ dòng lệnh | NestJS (không mở cổng), TypeORM CLI | Migration, khởi tạo quản trị viên đầu tiên | — |
+| Sao lưu | `pg_dump` theo lịch | Sao lưu hằng ngày, mã hóa, đẩy ra ngoài | — |
+
+```mermaid
+flowchart LR
+  internet([Internet]) -- "443" --> nginx
+  subgraph VPS
+    nginx["nginx"]
+    web["Next.js :3000"]
+    api["NestJS :4000<br/>+ tác vụ nền"]
+    db[("PostgreSQL :5432")]
+    cli["Công cụ dòng lệnh"]
+    backup["Sao lưu"]
+    nginx -- "/" --> web
+    nginx -- "/api" --> api
+    web -- "gọi API nội bộ" --> api
+    api --> db
+    cli --> db
+    backup --> db
+  end
+  api -- SMTP --> mail["Dịch vụ email"]
+```
+
+Chỉ nginx mở ra Internet. Next.js không kết nối thẳng tới cơ sở dữ liệu (nguyên tắc P1).
+
+## 4. Cấu trúc mã nguồn
+
+Monorepo dùng pnpm workspace, gồm ba gói:
 
 ```
 bookshelf/
 ├── apps/
-│   ├── web/                    # Next.js — giao diện nhân viên và độc giả
-│   └── api/                    # NestJS — API, nghiệp vụ, tác vụ nền, CLI
+│   ├── web/                    # Next.js — giao diện (mục 6)
+│   │   └── src/
+│   │       ├── app/            # Định tuyến (App Router)
+│   │       ├── features/       # Module giao diện theo nghiệp vụ
+│   │       ├── components/     # Component giao diện dùng chung, theo Atomic Design
+│   │       ├── styles/         # Style nền: màu, kiểu chữ, khoảng cách
+│   │       └── lib/            # Bộ gọi HTTP dùng chung, phiên đăng nhập, định dạng
+│   └── api/                    # NestJS — API (mục 5)
 │       └── src/
-│           ├── common/         # Dùng chung: kiểm tra quyền, nhật ký kiểm toán, xử lý lỗi, phân trang
+│           ├── common/         # Thành phần dùng chung
 │           ├── database/       # Cấu hình TypeORM, migration
-│           ├── mail/           # Gửi email qua SMTP, hàng đợi gửi (outbox)
-│           ├── auth/           # Module nghiệp vụ (mục 4)
-│           ├── catalog/
-│           ├── inventory/
-│           ├── members/
-│           ├── loans/
-│           ├── policies/
-│           ├── search/
-│           ├── reports/
+│           ├── mail/           # Gửi email, outbox
+│           ├── auth/  catalog/  inventory/  members/  loans/  policies/   # Module nghiệp vụ
+│           ├── search/  reports/                                           # Module chỉ đọc
 │           ├── jobs/           # Lịch chạy tác vụ nền
-│           └── cli/            # Lệnh dành cho người vận hành
+│           └── cli/            # Công cụ dòng lệnh
 ├── packages/
-│   └── shared/                 # Kiểu dữ liệu, schema kiểm tra đầu vào, hằng số dùng chung
+│   └── shared/                 # Kiểu dữ liệu, schema Zod, hằng số, hàm ngày giờ
 └── docs/
 ```
 
-**Quy tắc:**
-
 | Quy tắc | Lý do |
 |---|---|
-| `apps/web` và `apps/api` **không import lẫn nhau**; chỉ dùng chung qua `packages/shared` | Hai ứng dụng triển khai và chạy độc lập |
-| `packages/shared` chỉ chứa TypeScript thuần: kiểu dữ liệu của request và response, schema kiểm tra đầu vào, hằng số trạng thái, hàm tiện ích không phụ thuộc môi trường. Không phụ thuộc NestJS, Next.js hay TypeORM | Dùng được ở cả trình duyệt, máy chủ Next.js và NestJS |
-| Entity TypeORM chỉ nằm trong `apps/api` | Cấu trúc bảng là chi tiết nội bộ của backend; frontend chỉ biết kiểu dữ liệu của API |
-| **Schema kiểm tra đầu vào viết bằng Zod trong `packages/shared`**: Next.js dùng để kiểm tra form, NestJS dùng trong pipe kiểm tra đầu vào | Một quy tắc kiểm tra, dùng ở cả hai phía (GEN-01); thông báo lỗi tiếng Việt thống nhất (GEN-03) |
+| `apps/web` và `apps/api` **không import lẫn nhau**; chỉ dùng chung qua `packages/shared` | Hai ứng dụng build, triển khai và chạy độc lập |
+| `packages/shared` chỉ chứa TypeScript thuần: kiểu request và response, **schema kiểm tra đầu vào viết bằng Zod**, hằng số trạng thái, hàm ngày giờ thuần (đổi thời điểm sang ngày theo giờ Việt Nam, định dạng hiển thị). Không phụ thuộc NestJS, Next.js, TypeORM | Dùng được ở trình duyệt, máy chủ Next.js và NestJS (nguyên tắc P6) |
+| `packages/shared` **không chứa quy tắc nghiệp vụ**. Tính hạn trả, số ngày quá hạn, giới hạn mượn chỉ diễn ra ở Service của API; web chỉ dùng hàm định dạng để hiển thị kết quả API trả về | Quy tắc nghiệp vụ chỉ nằm ở một nơi (nguyên tắc P1) |
+| Entity TypeORM chỉ nằm trong `apps/api` | Cấu trúc bảng là chi tiết nội bộ của API |
 
-**Bên trong một module nghiệp vụ** (ví dụ `loans/`):
+Cấu hình công cụ (tsconfig, ESLint, script) được hiện thực trong #16.
+
+## 5. Backend: module theo nghiệp vụ, phân lớp trong module
+
+### 5.1. Các lớp trong một module
+
+| Lớp | Trách nhiệm | Được làm | Không được làm |
+|---|---|---|---|
+| **Controller** | Nhận HTTP request, trả response | Khai báo route, vai trò được phép (`@Roles`), nhận dữ liệu đã được pipe kiểm tra, gọi Service | Chứa nghiệp vụ; gọi Repository; mở giao dịch |
+| **Service** | Nghiệp vụ | Hiện thực Business Rules, mở giao dịch, khóa dòng, gọi Service của module khác, ghi nhật ký kiểm toán | Đọc request/response HTTP; dùng Repository của module khác |
+| **Repository / Entity** | Truy cập dữ liệu | Entity TypeORM của module; Repository do TypeORM cung cấp; truy vấn phức tạp đặt trong Service hoặc lớp truy vấn riêng của module | Chứa nghiệp vụ |
+
+**Bên trong một module** (ví dụ `loans/`):
 
 ```
 loans/
 ├── loans.module.ts
-├── loans.controller.ts         # Nhận request, gọi service; không chứa nghiệp vụ
-├── loans.service.ts            # Nghiệp vụ, giao dịch, khóa dòng
-├── entities/                   # Entity TypeORM của module
+├── loans.controller.ts         # Lớp Controller
+├── loans.service.ts            # Lớp Service
+├── entities/                   # Lớp Entity (loan.entity.ts, loan-item.entity.ts)
 └── loans.service.spec.ts       # Kiểm thử
 ```
 
-Chi tiết cấu hình công cụ (tsconfig, ESLint, script) được hiện thực trong #16.
+### 5.2. Các module
 
-## 3. Đường đi của một yêu cầu
+Module nghiệp vụ được chia theo epic trong [User Stories](../requirements/user-stories.md):
 
-**Định tuyến tại nginx:**
+| Module | Epic | Phạm vi | Yêu cầu | Dữ liệu sở hữu |
+|---|---|---|---|---|
+| `auth` | EP-01 Quản lý tài khoản | Tài khoản, vai trò, phiên đăng nhập, kích hoạt, khôi phục mật khẩu, khóa tài khoản | FR-01 | Tài khoản, phiên, token kích hoạt và khôi phục |
+| `policies` | EP-01 (US-01-10) | Chính sách mượn trả và lịch sử thay đổi | FR-09 | Chính sách, lịch sử chính sách |
+| `catalog` | EP-02 Quản lý danh mục sách | Đầu sách, tác giả, thể loại, nhà xuất bản, trạng thái lưu hành | FR-02 | Đầu sách, tác giả, thể loại, nhà xuất bản |
+| `inventory` | EP-03 Quản lý kho sách | Bản sách, vị trí, chuyển trạng thái bản sách (BR mục 2.3), lịch sử trạng thái | FR-03 | Bản sách, vị trí, lịch sử trạng thái |
+| `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả, điều kiện mượn | FR-04 | Hồ sơ độc giả |
+| `loans` | EP-05 Quản lý mượn sách, EP-06 Quản lý trả sách | Phiếu mượn, lượt mượn, trả sách, quá hạn, hủy phiếu, chuyển phiếu. Gộp hai epic vì mượn và trả cùng thao tác trên phiếu mượn và lượt mượn | FR-05, FR-06 | Phiếu mượn, lượt mượn |
+| `search` | EP-07 Tra cứu sách | Tra cứu sách (**chỉ đọc**) | FR-07 | — |
+| `reports` | EP-08 Báo cáo và thống kê | Báo cáo, thống kê (**chỉ đọc**) | FR-08 | — |
 
-| Đường dẫn | Chuyển tới | Ghi chú |
-|---|---|---|
-| `/api/*` | NestJS, `127.0.0.1:4000` | NestJS đặt tiền tố chung `api` (`setGlobalPrefix("api")`) |
-| Mọi đường dẫn khác | Next.js, `127.0.0.1:3000` | |
+Module hạ tầng, không thuộc epic nào:
 
-- nginx kết thúc HTTPS, chuyển HTTP sang HTTPS (NFR-05-06) và gửi kèm `X-Forwarded-For`, `X-Forwarded-Proto`; NestJS bật chế độ tin proxy để lấy đúng địa chỉ IP người dùng (cần cho chống dò mật khẩu, NFR-05-03).
-- Next.js và NestJS chỉ lắng nghe trên `127.0.0.1`, không mở ra ngoài.
-
-**Hai cách giao diện gọi API:**
-
-| Nơi gọi | Cách gọi |
-|---|---|
-| Trình duyệt (component phía client) | Gọi đường dẫn tương đối `/api/...`; trình duyệt tự gửi cookie phiên đăng nhập vì cùng tên miền |
-| Máy chủ Next.js (server component, route handler) | Gọi thẳng `http://127.0.0.1:4000/api/...` (không vòng qua nginx), **chuyển tiếp header `Cookie`** của request gốc để NestJS nhận diện người dùng |
-
-## 4. Module backend
-
-| Module | Phạm vi | Yêu cầu | Bảng chính |
+| Module | Phạm vi | Yêu cầu | Dữ liệu sở hữu |
 |---|---|---|---|
-| `auth` | Tài khoản, vai trò, phiên đăng nhập, kích hoạt, khôi phục mật khẩu, khóa tài khoản | FR-01 | tài khoản, phiên, liên kết kích hoạt và khôi phục |
-| `catalog` | Đầu sách, tác giả, thể loại, nhà xuất bản | FR-02 | đầu sách, tác giả, thể loại, nhà xuất bản |
-| `inventory` | Bản sách, vị trí, trạng thái bản sách và lịch sử trạng thái | FR-03 | bản sách, vị trí, lịch sử trạng thái |
-| `members` | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả | FR-04 | hồ sơ độc giả |
-| `loans` | Phiếu mượn, lượt mượn, trả sách, quá hạn, hủy và chuyển phiếu | FR-05, FR-06 | phiếu mượn, lượt mượn |
-| `policies` | Chính sách mượn trả và lịch sử thay đổi | FR-09 | chính sách |
-| `search` | Tra cứu sách (chỉ đọc) | FR-07 | — |
-| `reports` | Báo cáo, thống kê (chỉ đọc) | FR-08 | — |
-| `common` | Kiểm tra quyền, nhật ký kiểm toán, xử lý lỗi, phân trang, idempotency | NFR-05-07, NFR-05-08, GEN | nhật ký kiểm toán |
-| `mail` | Gửi email qua SMTP, hàng đợi gửi | CON-03, NFR-04-05 | hàng đợi email |
+| `common` | Kiểm tra quyền, nhật ký kiểm toán, kiểm tra đầu vào, xử lý lỗi, idempotency, phân trang | NFR-05-07, NFR-05-08, GEN | Nhật ký kiểm toán, idempotency key |
+| `mail` | Gửi email qua SMTP, outbox | CON-03, NFR-04-05 | Hàng đợi email |
 
-**Quan hệ phụ thuộc:**
+### 5.3. Quan hệ giữa các module
 
 ```mermaid
 flowchart TD
@@ -136,150 +218,569 @@ flowchart TD
   reports -. chỉ đọc .-> loans
   reports -. chỉ đọc .-> inventory
   reports -. chỉ đọc .-> members
+  reports -. chỉ đọc .-> catalog
 ```
 
-Mọi module đều dùng `common`; không vẽ để sơ đồ gọn.
+Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều phụ thuộc khớp với bảng phụ thuộc giữa các chức năng ở mục 5 của [Functional Requirements](../requirements/functional-requirements.md): mượn sách cần kho, độc giả và chính sách; kho cần danh mục; tài khoản độc giả liên kết với hồ sơ độc giả; tra cứu và báo cáo tổng hợp dữ liệu từ các nghiệp vụ khác.
 
-**Quy tắc giữa các module:**
+1. **Ghi dữ liệu của module khác chỉ qua Service của module đó** (nguyên tắc P2). Ví dụ `loans` đổi trạng thái bản sách qua `InventoryService`, để quy tắc chuyển trạng thái chỉ nằm ở một nơi.
+2. **Thao tác nhiều module trong một giao dịch:** Service chủ trì mở giao dịch và truyền `EntityManager` vào phương thức của Service khác, ví dụ `inventoryService.markOnLoan(manager, copyIds)`.
+3. **Module chỉ đọc** (`search`, `reports`) được truy vấn trực tiếp bảng của module khác để tối ưu hiệu năng, **không bao giờ ghi**.
+4. **Không có phụ thuộc vòng.** Phụ thuộc chỉ đi theo chiều mũi tên trong sơ đồ.
+5. Module chỉ export Service; không export Repository (ADR-0002).
+6. **Liên kết tài khoản và hồ sơ độc giả** (BR-01-09) lưu ở hồ sơ độc giả, dưới dạng khóa ngoại tới tài khoản, thuộc `members`. `auth` không biết gì về hồ sơ độc giả: khi tạo hồ sơ có tài khoản, `MembersService` gọi `AuthService` để tạo tài khoản rồi lưu liên kết. API dành cho độc giả (sách đang mượn, lịch sử, hồ sơ của mình) tra hồ sơ từ tài khoản đang đăng nhập qua `MembersService.findByAccountId(...)`. Nhờ vậy phụ thuộc chỉ đi một chiều `members → auth`, không thành vòng.
 
-1. **Ghi dữ liệu của module khác chỉ qua service của module đó**, không dùng thẳng repository của module khác. Ví dụ `loans` đổi trạng thái bản sách qua `InventoryService`, để quy tắc chuyển trạng thái (BR-03-12) chỉ nằm ở một nơi.
-2. **Thao tác nhiều module trong một giao dịch:** service của module chủ trì mở giao dịch và truyền `EntityManager` vào các phương thức của service khác. Ví dụ khi mượn sách, `LoansService` mở giao dịch rồi gọi `inventoryService.markOnLoan(manager, copyIds)`; việc khóa dòng và cập nhật nằm cùng một giao dịch (NFR-04-03, ADR-0002).
-3. **Module chỉ đọc** (`search`, `reports`) được truy vấn trực tiếp bảng của module khác bằng QueryBuilder để tối ưu hiệu năng, nhưng **không bao giờ ghi**.
-4. **Không có phụ thuộc vòng.** Nếu hai module cần nhau, tách phần chung ra hoặc đảo chiều phụ thuộc.
-5. Module chỉ export service cần dùng ở nơi khác, không export repository (ADR-0002).
+### 5.4. Thành phần dùng chung (`common`)
 
-## 5. Thành phần dùng chung
+| Thành phần | Cơ chế NestJS | Cách làm | Yêu cầu |
+|---|---|---|---|
+| Xác thực | Guard toàn cục | Tra phiên đăng nhập cho **mọi** route; route công khai gắn `@Public()` (đăng nhập, kích hoạt, khôi phục mật khẩu, kiểm tra tình trạng) | P5, NFR-05-07, GEN-04 |
+| Phân quyền | Guard + decorator `@Roles(...)` | Kiểm tra vai trò ở Controller; quyền theo chủ sở hữu (độc giả chỉ xem dữ liệu của mình) kiểm tra ở Service | BR-01-03, BR-04-07, GEN-05 |
+| Kiểm tra đầu vào | Pipe toàn cục | Kiểm tra bằng schema Zod từ `packages/shared` | P6, GEN-01 → GEN-03 |
+| Xử lý lỗi | Exception Filter toàn cục | Chuyển mọi lỗi sang định dạng chung; lỗi `23505` (trùng), `40P01` (deadlock) của PostgreSQL thành thông báo nghiệp vụ; không lộ thông tin kỹ thuật | NFR-07-03; định dạng chi tiết trong #15 |
+| Nhật ký kiểm toán | Service gọi tường minh | `AuditService.record(manager, { actor, action, entity, before, after })` trong cùng giao dịch với thao tác. Không dùng subscriber vì subscriber không biết người thực hiện | P4, NFR-05-08 |
+| Chống gửi trùng | Service dùng chung `IdempotencyService` | Controller của thao tác mượn, trả, hủy, chuyển phiếu nhận header `Idempotency-Key` và chuyển cho Service nghiệp vụ. Service gọi `IdempotencyService` **bên trong cùng giao dịch** với thao tác: key đã xử lý thì trả lại kết quả cũ; chưa xử lý thì thực hiện thao tác và lưu kết quả cùng lúc với dữ liệu nghiệp vụ. Không làm ở Interceptor vì Interceptor nằm ngoài giao dịch, không bảo đảm thao tác và kết quả được lưu cùng nhau | NFR-04-02, P4 |
+| Chống ghi đè | Cột phiên bản TypeORM | `@VersionColumn` cho đối tượng sửa qua form; request cập nhật gửi kèm phiên bản đang xem | GEN-06 |
+| Ngày giờ | Hàm thuần trong `packages/shared`, được Service gọi | Lưu `timestamptz` (UTC). Service của API tính ngày nghiệp vụ (hạn trả, số ngày quá hạn, báo cáo theo ngày) theo `Asia/Ho_Chi_Minh` và trả kết quả trong response; web không tự tính lại | NFR-10-04, BR-05-07, BR-06-05, P1 |
+| Nhật ký ứng dụng | Logger | JSON, có mã định danh request; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
+| Kiểm tra tình trạng | Controller công khai | `GET /api/health` kiểm tra ứng dụng và kết nối PostgreSQL | NFR-09-03 |
 
-| Thành phần | Cách làm | Yêu cầu |
+## 6. Frontend: module giao diện theo nghiệp vụ
+
+### 6.1. Khu vực và đường dẫn
+
+| Khu vực | Người dùng | Đường dẫn | Thiết bị |
+|---|---|---|---|
+| Công khai | Chưa đăng nhập | `/login`, `/activate`, `/reset-password` | Mọi thiết bị |
+| Độc giả | Độc giả | `/`, `/books/[id]`, `/me/...` | Ưu tiên điện thoại, từ 360 px |
+| Nhân viên | Thủ thư, quản trị viên | `/staff/...` | Máy tính, từ 1280 px |
+
+Mỗi khu vực có bố cục riêng (NFR-07-04). Tra cứu yêu cầu đăng nhập (BR-07-06).
+
+```
+apps/web/src/
+├── app/
+│   ├── (public)/               # Khu vực công khai
+│   ├── (member)/               # Khu vực độc giả
+│   ├── staff/                  # Khu vực nhân viên
+│   ├── error.tsx, not-found.tsx
+│   └── layout.tsx              # Layout gốc: tiếng Việt, giao diện chung
+├── features/                   # Module giao diện (mục 6.2)
+├── components/                 # Component dùng chung, theo Atomic Design (mục 6.4)
+│   ├── atoms/
+│   ├── molecules/
+│   ├── organisms/
+│   └── templates/
+├── styles/                     # Nền giao diện: màu, kiểu chữ, khoảng cách
+├── lib/
+│   ├── api/                    # Bộ gọi HTTP dùng chung: chuyển tiếp cookie phía máy chủ, đọc lỗi API.
+│   │                           #   Không chứa hàm của nghiệp vụ; mỗi module gọi API qua features/<module>/api/ (mục 6.3)
+│   ├── auth/                   # Người dùng hiện tại, vai trò
+│   └── format/                 # Định dạng ngày giờ, số
+└── middleware.ts               # Chuyển người chưa đăng nhập về /login
+```
+
+### 6.2. Các module giao diện
+
+Mỗi module giao diện tương ứng một module API và chỉ gọi module API đó.
+
+| Module (`features/`) | Màn hình | Đường dẫn | Người dùng | Module API | User Story |
+|---|---|---|---|---|---|
+| `auth` | Đăng nhập, kích hoạt tài khoản, khôi phục mật khẩu | `/login`, `/activate`, `/reset-password` | Mọi người dùng | `auth` | US-01-01, US-01-04, US-01-11 |
+| | Đổi mật khẩu | `/me/password`, `/staff/password` | Mọi người dùng đã đăng nhập | `auth` | US-01-03 |
+| | Thông tin cá nhân của nhân viên | `/staff/profile` | Thủ thư, quản trị viên | `auth` | US-01-09 |
+| | Tài khoản nhân viên: tạo, sửa, khóa, đổi vai trò | `/staff/accounts` | Quản trị viên | `auth` | US-01-05 → US-01-08 |
+| `catalog` | Đầu sách: danh sách, chi tiết, thêm, sửa, ngừng và khôi phục lưu hành | `/staff/titles`, `/staff/titles/[id]` | Thủ thư | `catalog` | US-02-01 → US-02-04, US-02-08 |
+| | Tác giả, thể loại, nhà xuất bản | `/staff/authors`, `/staff/categories`, `/staff/publishers` | Thủ thư | `catalog` | US-02-05 → US-02-07 |
+| `inventory` | Bản sách: nhập, danh sách lọc theo vị trí và trạng thái, chi tiết và lịch sử, đổi trạng thái | `/staff/copies`, `/staff/copies/[id]` | Thủ thư | `inventory` | US-03-01 → US-03-05 |
+| | Vị trí lưu trữ | `/staff/locations` | Thủ thư | `inventory` | US-03-02 |
+| `members` | Độc giả: danh sách, tìm kiếm, đăng ký, chi tiết, cập nhật, trạng thái, điều kiện mượn | `/staff/members`, `/staff/members/new`, `/staff/members/[id]` | Thủ thư | `members` | US-04-01 → US-04-06 |
+| | Hồ sơ của độc giả: xem; sửa số điện thoại, địa chỉ | `/me/profile` | Độc giả | `members` | US-01-09, US-04-07 |
+| `loans` | Quầy mượn: lập phiếu | `/staff/circulation/checkout` | Thủ thư | `loans` | US-05-01 → US-05-03 |
+| | Quầy trả: trả, trả hư hỏng, ghi nhận mất | `/staff/circulation/return` | Thủ thư | `loans` | US-06-01 → US-06-05 |
+| | Phiếu mượn: danh sách, chi tiết, hủy, chuyển phiếu; sách đang quá hạn | `/staff/loans`, `/staff/loans/[id]`, `/staff/overdue` | Thủ thư | `loans` | US-05-04, US-05-06, US-05-07, US-06-06 |
+| | Sách đang mượn và lịch sử của độc giả | `/me/loans`, `/me/history` | Độc giả | `loans` | US-05-05, US-04-07 |
+| `search` | Tra cứu, chi tiết sách | `/`, `/books/[id]` | Độc giả | `search` | US-07-01, US-07-02 |
+| | Tra cứu cho nhân viên, gồm cả sách ngừng lưu hành | `/staff/search` | Thủ thư, quản trị viên | `search` | US-07-03 |
+| `reports` | Báo cáo kho, mượn trả, quá hạn, độc giả, sách mượn nhiều nhất | `/staff/reports/...` | Thủ thư, quản trị viên | `reports` | US-08-01 → US-08-05 |
+| `policies` | Chính sách mượn trả và lịch sử thay đổi | `/staff/policies` | Quản trị viên | `policies` | US-01-10 |
+
+Ba story không có màn hình riêng: US-01-02 (đăng xuất) là nút trên layout; US-01-12 (khởi tạo quản trị viên đầu tiên) chạy bằng dòng lệnh (mục 12); US-03-06 (kiểm kê theo đợt, mức Could) chưa làm trong MVP.
+
+**Quy tắc giữa các module giao diện:**
+
+1. Mỗi module chỉ gọi module API tương ứng.
+2. Module không import component của module khác; thành phần dùng ở nhiều nơi đặt trong `components/` theo đúng cấp Atomic Design (mục 6.4).
+3. Màn hình cần dữ liệu của nhiều nghiệp vụ (ví dụ quầy mượn cần độc giả và bản sách) thuộc module chủ trì và gọi API của module đó; API tổng hợp dữ liệu.
+
+### 6.3. Bên trong một module giao diện: tách logic và giao diện
+
+Mỗi module giao diện tách thành **phần logic** (không có JSX) và **phần giao diện** (không có logic gọi API hay quản lý dữ liệu), theo mẫu **Container/Presenter**: hook chứa logic, component chỉ hiển thị, màn hình nối hai phần với nhau. Nhờ đó có thể sửa giao diện mà không chạm vào logic và ngược lại, và mỗi phần được kiểm thử riêng.
+
+```
+features/loans/
+├── api/                        # LOGIC — gọi API
+│   ├── loans.server.ts         #   Hàm dùng phía máy chủ (chuyển tiếp cookie); có import "server-only"
+│   └── loans.client.ts         #   Hàm dùng phía trình duyệt (đường dẫn tương đối /api)
+├── model/                      # LOGIC — hàm thuần cho hiển thị (không React, không gọi API)
+│   ├── loan.view.ts            #   Chuyển dữ liệu API thành dữ liệu hiển thị: nhãn trạng thái, định dạng hạn trả và số ngày quá hạn do API trả về
+│   └── loan.view.test.ts
+├── hooks/                      # LOGIC — trạng thái và thao tác của màn hình (React hook, không JSX)
+│   ├── useCheckout.ts          #   Quầy mượn: độc giả, giỏ sách, quét mã, xác nhận phiếu, lỗi
+│   └── useCheckout.test.ts
+├── components/                 # GIAO DIỆN — organism, molecule của module (chỉ props và callback)
+│   ├── CheckoutCart.tsx
+│   └── MemberEligibilityPanel.tsx
+├── screens/                    # NỐI — template màn hình: lấy dữ liệu từ hook, truyền cho component
+│   └── CheckoutScreen.tsx
+└── index.ts                    # Những gì module cho bên ngoài dùng: screens, hàm trong api/*.server.ts
+```
+
+| Phần | Thư mục | Chứa | Được làm | Không được làm |
+|---|---|---|---|---|
+| Logic | `api/` | Hàm gọi API của module | Gọi API qua bộ gọi HTTP dùng chung trong `lib/api`; chuyển lỗi API (định dạng #15) thành lỗi có kiểu; trả về kiểu dữ liệu từ `packages/shared`. Hàm phía máy chủ nằm trong tệp `*.server.ts` có `import "server-only"` để không bị đưa xuống trình duyệt | Dùng React; hiển thị; giữ trạng thái |
+| Logic | `model/` | Hàm thuần cho hiển thị | Chuyển dữ liệu API thành dữ liệu hiển thị; định dạng; sắp xếp, lọc, nhóm để hiển thị; suy ra trạng thái giao diện từ dữ liệu API (ví dụ nút "Xác nhận" bật khi API báo đủ điều kiện) | Gọi API; dùng React; **hiện thực lại quy tắc nghiệp vụ** như tính hạn trả, số ngày quá hạn, giới hạn mượn (đã nằm ở API, nguyên tắc P1) |
+| Logic | `hooks/` | Trạng thái và thao tác của màn hình | Giữ trạng thái form và màn hình; gọi `api/*.client.ts`; tạo `Idempotency-Key`; xử lý đang tải, lỗi, thành công; gọi `router.refresh()`; trả về **dữ liệu + hàm thao tác** cho màn hình | Trả về JSX; thao tác DOM; quyết định bố cục |
+| Giao diện | `components/` | Organism, molecule của module | Hiển thị theo props; báo thao tác qua callback (`onScan`, `onRemove`, `onConfirm`); giữ trạng thái thuần giao diện (mở/đóng, ô đang chọn); dùng hàm định dạng trong `model/` | Gọi API; import `hooks/` hoặc `api/`; giữ trạng thái nghiệp vụ |
+| Nối | `screens/` | Template màn hình | Gọi hook, truyền dữ liệu và callback xuống component; đặt component vào template bố cục | Gọi `fetch` trực tiếp; chứa logic xử lý dữ liệu |
+
+**Chiều phụ thuộc trong một module:**
+
+```mermaid
+flowchart LR
+  page["app/**/page.tsx"] --> screens["screens/"]
+  page --> apiS["api/*.server.ts"]
+  screens --> hooks["hooks/"]
+  screens --> components["components/"]
+  hooks --> apiC["api/*.client.ts"]
+  hooks --> model["model/"]
+  components --> model
+```
+
+- `components/` **không** import `hooks/` hay `api/`: component luôn dùng được với dữ liệu giả, nên dễ xem trong thư viện mẫu và dễ kiểm tra các biến thể nội dung (mục 6.4).
+- `model/` và `api/` **không** import React: là TypeScript thuần, kiểm thử đơn vị không cần render.
+- Màn hình chỉ đọc dữ liệu từ server (không thao tác) có thể là Server Component không dùng hook; khi đó màn hình chỉ nhận dữ liệu qua props và truyền xuống component.
+
+**Ví dụ — quầy mượn** (mã minh họa, rút gọn để thấy cách chia phần; chưa xử lý đầy đủ trạng thái đang tải và lỗi):
+
+```tsx
+// hooks/useCheckout.ts — LOGIC: không có JSX
+export function useCheckout() {
+  const router = useRouter();
+  const [member, setMember] = useState<MemberEligibility | null>(null);
+  const [items, setItems] = useState<CheckoutItem[]>([]);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function scanCopy(code: string) {
+    if (!member) return;
+    const result = await loansApi.checkCopy(member.id, code);    // API kiểm tra điều kiện cho mượn
+    result.ok ? setItems((xs) => [...xs, result.item]) : setError(result.error);
+  }
+  function removeItem(copyId: string) {
+    setItems((xs) => xs.filter((i) => i.copyId !== copyId));
+  }
+  async function confirm() {
+    if (!member) return;
+    await loansApi.createLoan({ memberId: member.id, copyIds: items.map((i) => i.copyId) }, crypto.randomUUID());
+    router.refresh();
+  }
+  return {
+    member, error, setMember, scanCopy, removeItem, confirm,
+    cartItems: toCartView(items),                  // model/: chuyển sang dữ liệu hiển thị
+    canConfirm: canConfirmCheckout(member, items), // model/: dựa trên kết quả kiểm tra của API
+  };
+}
+
+// components/CheckoutCart.tsx — GIAO DIỆN: chỉ props và callback
+export function CheckoutCart({ items, onRemove }: { items: CheckoutItemView[]; onRemove: (copyId: string) => void }) {
+  return <DataTable rows={items} columns={cartColumns} onRowAction={onRemove} />;
+}
+
+// screens/CheckoutScreen.tsx — NỐI: lấy từ hook, truyền cho component
+export function CheckoutScreen() {
+  const checkout = useCheckout();
+  return (
+    <FormPageTemplate title="Lập phiếu mượn">
+      <ScanInput onScan={checkout.scanCopy} />
+      <MemberEligibilityPanel member={checkout.member} />
+      <CheckoutCart items={checkout.cartItems} onRemove={checkout.removeItem} />
+      <Button disabled={!checkout.canConfirm} onClick={checkout.confirm}>Xác nhận</Button>
+    </FormPageTemplate>
+  );
+}
+```
+
+**Kiểm thử theo từng phần** (công cụ chốt trong #20):
+
+| Phần | Cách kiểm thử |
+|---|---|
+| `model/` | Kiểm thử đơn vị hàm thuần |
+| `hooks/` | Kiểm thử hook với `api/` được giả lập |
+| `components/` | Render với các biến thể dữ liệu giả (mục 6.4, quy tắc 7) |
+| `api/` | Kiểm thử tích hợp với API thật hoặc đối chiếu định dạng response |
+
+**Trang trong `app/`** chỉ ghép module vào đường dẫn, lấy dữ liệu ban đầu qua `api/*.server.ts` và chỉ import từ `index.ts` của module:
+
+```tsx
+// app/staff/loans/[id]/page.tsx
+import { getLoan, LoanDetailScreen } from "@/features/loans";
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const loan = await getLoan(id);          // Server Component: lấy dữ liệu trên máy chủ
+  return <LoanDetailScreen loan={loan} />;
+}
+```
+
+### 6.4. Tổ chức giao diện theo Atomic Design
+
+Component giao diện được tổ chức theo [Atomic Design](https://atomicdesign.bradfrost.com/chapter-2/) (Brad Frost): giao diện được xây từ những phần nhỏ nhất ghép dần thành màn hình hoàn chỉnh, qua năm cấp. Atomic Design là **mô hình tư duy, không phải quy trình làm tuần tự**: có thể bắt đầu từ một màn hình rồi tách ngược ra các phần nhỏ; các phần ảnh hưởng tới tổng thể và ngược lại.
+
+| Cấp | Định nghĩa | Ở BookShelf | Nơi đặt | Ví dụ |
+|---|---|---|---|---|
+| **Atoms** | Phần tử giao diện cơ bản, không chia nhỏ hơn được nữa mà vẫn dùng được | Component cơ bản, bọc component của thư viện giao diện (#19) và áp dụng style nền | `components/atoms/` | `Button`, `Input`, `Label`, `Select`, `Checkbox`, `Badge`, `Icon`, `Spinner`, `Heading` |
+| **Molecules** | Nhóm nhỏ atoms hoạt động như một đơn vị, **chỉ làm một việc** | Tổ hợp nhỏ dùng lại ở nhiều nơi | `components/molecules/` | `FormField` (nhãn + ô nhập + thông báo lỗi), `SearchBox`, `ScanInput` (ô quét mã, nhận Enter từ máy quét), `StatusBadge` (nhãn kèm sắc thái màu; nhận `label` và `tone`, không biết trạng thái nghiệp vụ), `Pagination`, `DateText` |
+| **Organisms** | Thành phần phức tạp ghép từ molecules, atoms hoặc organisms khác, tạo thành một phần riêng biệt của giao diện | **Dùng chung:** khung điều hướng, bảng dữ liệu, hộp xác nhận. **Theo nghiệp vụ:** phần giao diện chỉ một module dùng | Dùng chung: `components/organisms/`. Theo nghiệp vụ: `features/<module>/components/` | Dùng chung: `AppHeader`, `StaffSidebar`, `DataTable`, `ConfirmDialog`, `EmptyState`. Theo nghiệp vụ: `CheckoutCart` (giỏ sách ở quầy mượn), `LoanItemsTable`, `MemberEligibilityPanel`, `BookResultList` |
+| **Templates** | Đặt các component vào bố cục trang, thể hiện **cấu trúc nội dung** (khung) chứ không phải nội dung cụ thể | **Template bố cục dùng chung** cho từng khu vực và từng kiểu trang; **màn hình của module** (`screens/`) đặt organisms vào template, nhận dữ liệu qua props | Dùng chung: `components/templates/`. Màn hình: `features/<module>/screens/` | `StaffLayout`, `MemberLayout`, `ListPageTemplate`, `DetailPageTemplate`, `FormPageTemplate`; `CheckoutScreen`, `LoanDetailScreen` |
+| **Pages** | Template cụ thể với **nội dung thật** | Trang của Next.js: lấy dữ liệu thật qua `api/*.server.ts` rồi truyền vào màn hình | `app/**/page.tsx` | `app/staff/loans/[id]/page.tsx` (mục 6.3) |
+
+```mermaid
+flowchart LR
+  subgraph shared ["components/ — dùng chung"]
+    atoms["atoms"] --> molecules["molecules"] --> organisms["organisms"] --> templates["templates"]
+  end
+  subgraph feature ["features/ — theo từng module"]
+    fcomp["components/<br/>organisms, molecules nghiệp vụ"] --> screens["screens/<br/>template màn hình"]
+  end
+  atoms --> fcomp
+  molecules --> fcomp
+  organisms --> fcomp
+  organisms --> screens
+  templates --> screens
+  screens --> pages["app/**/page.tsx<br/>pages: dữ liệu thật"]
+```
+
+**Quy tắc:**
+
+1. **Chỉ import từ cùng cấp hoặc cấp thấp hơn**, theo chiều mũi tên: atoms không import molecules; molecules không import organisms; component dùng chung trong `components/` không import gì từ `features/`.
+2. **Atoms và molecules chỉ hiển thị:** nhận dữ liệu qua props, báo sự kiện qua callback; không gọi API, không biết nghiệp vụ, không dùng kiểu dữ liệu nghiệp vụ. Việc ánh xạ trạng thái nghiệp vụ (đang mượn, quá hạn, ngừng lưu hành…) sang nhãn và sắc thái hiển thị nằm trong `model/` của module.
+3. **Organisms dùng chung không biết nghiệp vụ** (ví dụ `DataTable` nhận cột và dòng, không biết đó là phiếu mượn). Organisms của module được dùng kiểu dữ liệu nghiệp vụ từ `packages/shared` nhưng **không gọi API**; thao tác được báo lên qua callback.
+4. **Chỉ trang (`page.tsx`) và hook (`hooks/`) gọi API**: trang lấy dữ liệu ban đầu qua `api/*.server.ts`; hook gọi `api/*.client.ts` khi người dùng thao tác (mục 6.3, 6.5). Component ở mọi cấp không gọi API.
+5. **Một component dùng ở từ hai module trở lên** thì chuyển từ `features/<module>/components/` lên `components/` đúng cấp của nó.
+6. **Style nền** (bảng màu, kiểu chữ, khoảng cách, bo góc) định nghĩa tập trung trong `styles/`, áp dụng qua atoms; không đặt giá trị màu hay cỡ chữ rời rạc trong component. Bảng màu phải đạt tương phản tối thiểu 4,5:1 (NFR-08-03).
+7. **Mỗi màn hình được kiểm tra với các biến thể nội dung thật**, như cách Atomic Design dùng cấp pages để kiểm tra hệ thống: danh sách rỗng, danh sách rất dài, tên sách rất dài, độc giả có và không có sách quá hạn, vai trò thủ thư so với quản trị viên. Biến thể nào làm vỡ giao diện thì sửa lại organism, molecule hoặc template liên quan.
+
+Công cụ thư viện mẫu để xem và kiểm tra component theo từng cấp (ví dụ Storybook) được quyết định cùng thư viện giao diện trong #19.
+
+### 6.5. Render và lấy dữ liệu
+
+| Loại màn hình | Cách làm |
+|---|---|
+| Danh sách, chi tiết, báo cáo | **Server Component** (`page.tsx`) gọi `api/*.server.ts`: gọi API nội bộ `http://127.0.0.1:4000/api/...`, chuyển tiếp header `Cookie` của request gốc |
+| Form, quầy mượn trả, hộp thoại | **Client Component** (màn hình dùng hook), nhận dữ liệu ban đầu qua props từ Server Component |
+| Thay đổi dữ liệu | Hook gọi `api/*.client.ts`: gọi `/api/...` (đường dẫn tương đối, cookie tự gửi); thao tác mượn trả gửi kèm `Idempotency-Key`; thành công thì `router.refresh()` |
+
+Dữ liệu theo người dùng không được cache. Không dùng thư viện quản lý trạng thái toàn cục; trạng thái của màn hình nằm trong hook của module (mục 6.3).
+
+### 6.6. Đăng nhập và phân quyền trên giao diện
+
+- `middleware.ts` chỉ kiểm tra có cookie phiên hay không; không có thì chuyển về `/login` kèm đường dẫn để quay lại.
+- Layout khu vực độc giả và nhân viên gọi `GET /api/auth/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
+- Sau khi đăng nhập, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff`. Nhân viên mở `/` cũng được chuyển tới `/staff`.
+- Ẩn nút và menu theo vai trò chỉ để giao diện gọn; quyền thật sự do API kiểm tra (nguyên tắc P1).
+
+### 6.7. Form, thông báo lỗi và quầy mượn trả
+
+- Form kiểm tra bằng cùng schema Zod với API (P6); lỗi từ API hiển thị cạnh đúng trường (định dạng chốt trong #15); không hiển thị thông tin kỹ thuật (NFR-07-03).
+- Thao tác không thể hoàn tác luôn qua hộp xác nhận (GEN-10).
+- Quầy mượn trả: ô nhập mã luôn có sẵn con trỏ, máy quét mã vạch hoạt động như bàn phím và gửi Enter (CON-04); toàn bộ thao tác làm được bằng bàn phím (NFR-07-02, NFR-08-02); mỗi lần quét gọi API kiểm tra ngay.
+- Giao diện tiếng Việt, `<html lang="vi">` (CON-02); ngày giờ `dd/MM/yyyy HH:mm` theo UTC+7 (GEN-08); trường nhập có nhãn, tương phản tối thiểu 4,5:1, trạng thái không chỉ dùng màu (NFR-08); `error.tsx`, `not-found.tsx` hiển thị thông báo tiếng Việt (NFR-03-04).
+- Thư viện component giao diện và thư viện form chốt trong #19.
+
+## 7. Dữ liệu
+
+### 7.1. Mô hình dữ liệu khái niệm
+
+```mermaid
+erDiagram
+  ACCOUNT ||--o{ SESSION : "có"
+  ACCOUNT ||--o{ AUTH_TOKEN : "có"
+  ACCOUNT |o--o| MEMBER_PROFILE : "liên kết"
+  TITLE }o--o{ AUTHOR : "tác giả"
+  TITLE }o--o{ CATEGORY : "thể loại"
+  TITLE }o--o| PUBLISHER : "nhà xuất bản"
+  TITLE ||--o{ COPY : "có"
+  LOCATION ||--o{ COPY : "chứa"
+  COPY ||--o{ COPY_STATUS_HISTORY : "lịch sử"
+  MEMBER_PROFILE ||--o{ LOAN : "mượn"
+  ACCOUNT ||--o{ LOAN : "thủ thư lập"
+  LOAN ||--|{ LOAN_ITEM : "gồm"
+  COPY ||--o{ LOAN_ITEM : "được mượn"
+  LOAN |o--o| LOAN : "chuyển từ"
+  POLICY ||--o{ POLICY_HISTORY : "lịch sử"
+  ACCOUNT ||--o{ AUDIT_LOG : "thực hiện"
+  ACCOUNT ||--o{ IDEMPOTENCY_KEY : "gửi yêu cầu"
+  ACCOUNT ||--o{ EMAIL_OUTBOX : "nhận email"
+```
+
+| Đối tượng | Ý nghĩa | Module sở hữu |
 |---|---|---|
-| **Kiểm tra quyền** | Guard toàn cục kiểm tra phiên đăng nhập cho **mọi** route; route công khai phải gắn rõ `@Public()` (đăng nhập, kích hoạt, khôi phục mật khẩu, kiểm tra tình trạng). Guard thứ hai kiểm tra vai trò theo `@Roles(...)`. Quyền theo chủ sở hữu (độc giả chỉ xem dữ liệu của mình) kiểm tra trong service | NFR-05-07, BR-01-03, BR-04-07, GEN-04, GEN-05 |
-| **Nhật ký kiểm toán** | `AuditService.record(manager, { actor, action, entity, before, after })` gọi **tường minh** trong cùng giao dịch với thao tác nghiệp vụ, để thao tác và nhật ký cùng thành công hoặc cùng thất bại. Không dùng subscriber của TypeORM vì subscriber không biết người thực hiện (không thể request-scoped). Tài khoản cơ sở dữ liệu của ứng dụng không có quyền `UPDATE`, `DELETE` trên bảng nhật ký | NFR-05-08 |
-| **Kiểm tra đầu vào** | Pipe toàn cục kiểm tra request bằng schema Zod từ `packages/shared` | GEN-01, GEN-02, GEN-03 |
-| **Xử lý lỗi** | Exception filter toàn cục chuyển mọi lỗi sang định dạng chung; lỗi `23505` (trùng) và `40P01` (deadlock) của PostgreSQL thành thông báo nghiệp vụ; không lộ thông tin kỹ thuật | NFR-07-03, ADR-0002. Định dạng chi tiết trong #15 |
-| **Chống gửi trùng** | Thao tác mượn, trả, hủy, chuyển phiếu nhận header `Idempotency-Key`; kết quả lưu lại để yêu cầu lặp trả về cùng kết quả | NFR-04-02. Chi tiết trong #15 |
-| **Chống ghi đè khi sửa đồng thời** | Cột phiên bản (`@VersionColumn`) cho các đối tượng được sửa qua form; request cập nhật gửi kèm phiên bản đang xem | GEN-06 |
-| **Thời gian** | Lưu `timestamptz` (UTC). Tính ngày nghiệp vụ (hạn trả, số ngày quá hạn, báo cáo theo ngày) theo múi giờ `Asia/Ho_Chi_Minh` bằng một hàm dùng chung trong `packages/shared` | NFR-10-04, BR-05-07, BR-06-05, BP-12 |
-| **Nhật ký ứng dụng** | Log dạng JSON, mỗi request có mã định danh; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
-| **Kiểm tra tình trạng** | `GET /api/health` kiểm tra ứng dụng và kết nối PostgreSQL | NFR-09-03 |
+| `ACCOUNT`, `SESSION`, `AUTH_TOKEN` | Tài khoản; phiên đăng nhập; token kích hoạt và khôi phục mật khẩu | `auth` |
+| `TITLE`, `AUTHOR`, `CATEGORY`, `PUBLISHER` | Đầu sách và danh mục phụ | `catalog` |
+| `COPY`, `LOCATION`, `COPY_STATUS_HISTORY` | Bản sách, vị trí, lịch sử trạng thái | `inventory` |
+| `MEMBER_PROFILE` | Hồ sơ độc giả; liên kết tối đa một tài khoản qua khóa ngoại lưu ở hồ sơ (BR-01-09, mục 5.3 quy tắc 6) | `members` |
+| `LOAN`, `LOAN_ITEM` | Phiếu mượn và lượt mượn; phiếu mới liên kết phiếu gốc khi chuyển phiếu (BR-05-19) | `loans` |
+| `POLICY`, `POLICY_HISTORY` | Chính sách mượn trả và lịch sử thay đổi | `policies` |
+| `AUDIT_LOG`, `IDEMPOTENCY_KEY` | Nhật ký kiểm toán; kết quả của yêu cầu đã xử lý | `common` |
+| `EMAIL_OUTBOX` | Email chờ gửi và trạng thái gửi | `mail` |
 
-## 6. Xác thực và phiên đăng nhập
+Trạng thái và chuyển trạng thái của từng đối tượng theo mục 2 của [Business Rules](../requirements/business-rules.md). Sơ đồ chi tiết (cột, kiểu, index) làm trong #14.
+
+### 7.2. Nguyên tắc dữ liệu
+
+| Nguyên tắc | Yêu cầu |
+|---|---|
+| Thời điểm lưu kiểu `timestamptz` | NFR-10-04 |
+| Ràng buộc duy nhất, khóa ngoại, `CHECK` trạng thái và partial unique index (lượt mượn đang hiệu lực) đặt ở cơ sở dữ liệu | NFR-10-01, NFR-10-05, BR-03-05, P3 |
+| Không xóa vật lý dữ liệu có lịch sử; loại bỏ bằng trạng thái | NFR-10-02 |
+| Chuyển trạng thái bản sách chỉ qua `InventoryService`, theo bảng chuyển trạng thái hợp lệ | BR-03-12 |
+| Hai tài khoản cơ sở dữ liệu: **migrator** (sở hữu schema, chạy migration) và **app** (chỉ đọc ghi dữ liệu, không có quyền DDL, không có quyền `UPDATE`, `DELETE` trên nhật ký kiểm toán) | NFR-05-08, NFR-10 |
+| Tìm kiếm không dấu dùng `unaccent` và index `pg_trgm` (cách làm cụ thể trong #14) | FR mục 4.10, ADR-0002 |
+| Ảnh bìa (US-02-08, mức Could) lưu trên đĩa VPS, ngoài thư mục mã nguồn, được nginx phục vụ; cơ sở dữ liệu chỉ lưu đường dẫn; nằm trong phạm vi sao lưu | NFR-05-09, NFR-11 |
+
+## 8. Giao tiếp API
+
+| Nội dung | Quy định |
+|---|---|
+| Kiểu API | REST, dữ liệu JSON, tiền tố chung `/api` |
+| Đường dẫn | Danh từ số nhiều theo tài nguyên (`/api/loans`, `/api/members/{id}`); thao tác nghiệp vụ không phải CRUD dùng hành động con (`/api/loans/{id}/cancel`, `/api/loans/{id}/transfer`) |
+| Xác thực | Cookie phiên đăng nhập (mục 10); không dùng token trong header |
+| CORS | **Không bật.** Giao diện và API cùng một nguồn (cùng tên miền qua nginx), nên trình duyệt tự gửi cookie phiên và không cần cấu hình CORS; request từ nguồn khác không đọc được phản hồi của API |
+| Kiểu dữ liệu | Kiểu request và response định nghĩa trong `packages/shared`, dùng ở cả web và API |
+| Phân trang | Mặc định 20, tối đa 100 (GEN-07) |
+| Chống gửi trùng | Header `Idempotency-Key` cho mượn, trả, hủy, chuyển phiếu (NFR-04-02) |
+| Chống ghi đè | Trường phiên bản trong request cập nhật (GEN-06) |
+| Lỗi | Một định dạng chung, chỉ rõ trường lỗi, thông báo tiếng Việt (GEN-03) |
+| Phiên bản API | Không đánh phiên bản trong MVP (mục 1.3) |
+
+Định dạng lỗi, mã trạng thái HTTP và quy ước chi tiết chốt trong #15.
+
+## 9. Luồng xử lý chính
+
+### 9.1. Đăng nhập
 
 ```mermaid
 sequenceDiagram
   actor U as Người dùng
   participant W as Next.js
-  participant A as NestJS
+  participant A as NestJS (auth)
   participant D as PostgreSQL
-  U->>W: Mở trang đăng nhập, nhập email và mật khẩu
+  U->>W: Nhập email và mật khẩu
   W->>A: POST /api/auth/login
   A->>D: Đọc tài khoản, kiểm tra trạng thái và số lần sai
   A->>A: So khớp mật khẩu (Argon2id)
-  A->>D: Tạo phiên (lưu mã băm của token)
-  A-->>W: Set-Cookie: sid=... HttpOnly, Secure, SameSite=Lax
-  W-->>U: Chuyển tới trang theo vai trò
-  Note over U,A: Các request sau: trình duyệt tự gửi cookie, guard của NestJS tra phiên
+  A->>D: Tạo phiên, lưu mã băm của token
+  A-->>W: Set-Cookie: sid (HttpOnly, Secure, SameSite=Lax)
+  W-->>U: Chuyển tới khu vực theo vai trò
 ```
+
+### 9.2. Mượn sách
+
+```mermaid
+sequenceDiagram
+  actor L as Thủ thư
+  participant W as Next.js (quầy mượn)
+  participant LS as LoansService
+  participant IS as InventoryService
+  participant D as PostgreSQL
+  L->>W: Quét thẻ độc giả và các bản sách, xác nhận
+  W->>LS: POST /api/loans (Idempotency-Key)
+  LS->>D: BEGIN
+  LS->>D: IdempotencyService: key đã xử lý chưa? (đã xử lý thì trả lại kết quả cũ)
+  LS->>D: Khóa hồ sơ độc giả (FOR UPDATE)
+  LS->>LS: Kiểm tra trạng thái thành viên, sách quá hạn, giới hạn mượn
+  LS->>IS: lockEligibleCopies(manager, copyIds đã sắp xếp)
+  IS->>D: Khóa các bản sách (FOR UPDATE), kiểm tra đủ điều kiện cho mượn
+  LS->>D: Tạo phiếu mượn và lượt mượn
+  LS->>IS: markOnLoan(manager, copyIds)
+  LS->>D: Ghi nhật ký kiểm toán; IdempotencyService lưu kết quả
+  LS->>D: COMMIT
+  LS-->>W: 201 — phiếu mượn
+```
+
+- **Khóa hồ sơ độc giả** để hai phiếu mượn đồng thời của cùng một độc giả không vượt giới hạn (BR-05-05).
+- **Khóa bản sách theo thứ tự `id` tăng dần** để tránh deadlock (ADR-0002); partial unique index chặn mượn trùng nếu mã nguồn sai sót (P3).
+- Bất kỳ kiểm tra nào thất bại thì `ROLLBACK` toàn bộ và trả lý do cụ thể (BR-05-13, FR mục 4.8).
+- Trả sách, hủy phiếu, chuyển phiếu theo cùng khuôn mẫu: một giao dịch, khóa dòng liên quan, ghi nhật ký kiểm toán.
+
+## 10. Bảo mật
 
 | Nội dung | Cách làm | Yêu cầu |
 |---|---|---|
-| Băm mật khẩu | Argon2id (thuộc danh sách khuyến nghị của OWASP) | NFR-05-01 |
-| Phiên đăng nhập | Token ngẫu nhiên 256 bit; cơ sở dữ liệu chỉ lưu **mã băm** của token. Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` | NFR-05-06 |
-| Hết hạn phiên | Theo thời gian không hoạt động: 30 phút với nhân viên, 7 ngày với độc giả; cập nhật thời điểm hoạt động gần nhất khi có request | NFR-05-04 |
-| Hủy phiên | Khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi email | FR-01-02, FR-01-03, FR-01-07, BR-01-14 |
-| Chống dò mật khẩu | Đếm số lần sai trong cơ sở dữ liệu; 5 lần trong 15 phút thì chặn 15 phút | NFR-05-03 |
-| Liên kết kích hoạt, khôi phục | Token ngẫu nhiên, lưu mã băm, dùng một lần; hết hạn sau 72 giờ (kích hoạt) và 30 phút (khôi phục); liên kết mới hoặc đổi email làm vô hiệu liên kết cũ | NFR-05-05, BR-01-11, BR-01-14 |
-| Chống CSRF | Cookie `SameSite=Lax` và NestJS kiểm tra header `Origin` của mọi request thay đổi dữ liệu phải trùng tên miền hệ thống | NFR-05 |
-| Bảo vệ trang ở Next.js | Middleware chuyển người chưa đăng nhập về trang đăng nhập; quyền thật sự luôn do NestJS kiểm tra | GEN-04 |
+| Băm mật khẩu | Argon2id | NFR-05-01 |
+| Phiên đăng nhập | Token ngẫu nhiên 256 bit, cơ sở dữ liệu chỉ lưu mã băm; cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` | NFR-05-06 |
+| Hết hạn phiên | Không hoạt động 30 phút (nhân viên), 7 ngày (độc giả) | NFR-05-04 |
+| Hủy phiên | Đăng xuất, đổi mật khẩu, khóa tài khoản, đổi email | FR-01-02, FR-01-03, FR-01-07, BR-01-14 |
+| Chống dò mật khẩu | 5 lần sai trong 15 phút thì chặn 15 phút (lưu trong cơ sở dữ liệu); nginx giới hạn thêm tần suất gọi `/api/auth/*` | NFR-05-03 |
+| Token kích hoạt, khôi phục | Ngẫu nhiên, lưu mã băm, dùng một lần; hết hạn 72 giờ và 30 phút; vô hiệu khi cấp token mới hoặc đổi email | NFR-05-05, BR-01-11, BR-01-14 |
+| Chống CSRF | `SameSite=Lax` và kiểm tra header `Origin` của request thay đổi dữ liệu | NFR-05 |
+| CORS | Không bật; giao diện và API cùng nguồn (mục 8) | NFR-05 |
+| Phân quyền | Mặc định từ chối; guard xác thực và vai trò; quyền chủ sở hữu ở Service | P5, NFR-05-07 |
+| Header bảo mật | nginx thêm HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` | NFR-05-06 |
+| Truy vấn | Mọi SQL tùy chỉnh dùng tham số; không ghép chuỗi đầu vào | ADR-0002 |
+| Quyền cơ sở dữ liệu | Hai tài khoản migrator và app (mục 7.2) | NFR-05-08 |
+| Thông tin bí mật | Biến môi trường, tệp cấu hình trên VPS ngoài repo, quyền đọc hạn chế; repo chỉ có `.env.example` | NFR-05-12, NFR-06-06 |
+| Nhật ký | Không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-02 |
 
-## 7. Tác vụ nền
+## 11. Tác vụ nền
 
-Tác vụ nền chạy **trong tiến trình NestJS** bằng `@nestjs/schedule`, không cần dịch vụ hàng đợi riêng.
+Chạy trong tiến trình NestJS bằng `@nestjs/schedule`.
 
 | Tác vụ | Lịch | Cách làm | Yêu cầu |
 |---|---|---|---|
-| Gửi email | Mỗi 30 giây | Thao tác nghiệp vụ không gửi email trực tiếp mà ghi một dòng vào bảng **hàng đợi email (outbox)** trong cùng giao dịch. Tác vụ nền lấy các email chưa gửi, gửi qua SMTP; lỗi thì thử lại tối đa 3 lần trong 30 phút rồi đánh dấu thất bại và ghi log | NFR-04-05, CON-03 |
-| Đối soát số lượng | 02:00 hằng ngày (giờ UTC+7) | So khớp số bản sách `Đang mượn` với số lượt mượn đang hiệu lực; ghi log cảnh báo khi lệch | NFR-10-03 |
+| Gửi email (Transactional Outbox) | Mỗi 30 giây | Thao tác nghiệp vụ ghi email vào bảng outbox **trong cùng giao dịch**, không gửi trực tiếp. Tác vụ lấy email chưa gửi, gửi qua SMTP; lỗi thì thử lại tối đa 3 lần trong 30 phút rồi đánh dấu thất bại và ghi log | NFR-04-05, CON-03 |
+| Đối soát số lượng | 02:00 hằng ngày (UTC+7) | So khớp số bản sách `Đang mượn` với số lượt mượn đang hiệu lực; lệch thì ghi log cảnh báo | NFR-10-03 |
+| Dọn dữ liệu tạm | 03:00 hằng ngày (UTC+7) | Xóa phiên đăng nhập đã hết hạn; token kích hoạt và khôi phục đã dùng hoặc đã hết hạn; idempotency key cũ hơn 24 giờ; email trong outbox đã gửi xong quá 30 ngày. Không xóa dữ liệu nghiệp vụ hay nhật ký kiểm toán | NFR-05-04, NFR-05-05, NFR-10-02 |
 
-- **Lợi ích của outbox:** dịch vụ email lỗi không làm hỏng thao tác nghiệp vụ, và email không bị mất khi ứng dụng khởi động lại.
-- **An toàn khi chạy nhiều tiến trình:** hàng đợi email lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo lịch dùng advisory lock của PostgreSQL để chỉ một tiến trình chạy. Với quy mô hiện tại, một tiến trình NestJS là đủ, nhưng thiết kế không phụ thuộc vào điều đó.
+Outbox lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo lịch dùng advisory lock của PostgreSQL. Nhờ đó chạy đúng kể cả khi có nhiều tiến trình API, dù quy mô hiện tại chỉ cần một.
 
-## 8. Công cụ dòng lệnh cho người vận hành
+## 12. Vận hành
 
-| Lệnh | Mục đích | Ghi chú |
+| Nội dung | Cách làm | Yêu cầu |
 |---|---|---|
-| Chạy migration | Áp dụng migration khi triển khai | TypeORM CLI (ADR-0002) |
-| Khởi tạo quản trị viên đầu tiên | FR-01-14, BR-01-13 | Ứng dụng NestJS chạy không mở cổng (`NestFactory.createApplicationContext`), dùng lại `AuthService` và `mail`. Chỉ chạy khi chưa có quản trị viên Hoạt động; chỉ gửi liên kết qua email, **không in liên kết ra màn hình** |
+| Migration | TypeORM CLI, chạy bằng tài khoản migrator như một bước triển khai | ADR-0002 |
+| Khởi tạo quản trị viên đầu tiên | Lệnh NestJS không mở cổng (`createApplicationContext`), dùng lại `AuthService` và `mail`; chỉ gửi liên kết qua email, không in ra màn hình | FR-01-14, BR-01-13 |
+| Cấu hình | Mỗi ứng dụng đọc biến môi trường; tệp cấu hình trên VPS ngoài repo | NFR-06-06 |
+| Nhật ký | Ứng dụng ghi JSON ra stdout; trình quản lý tiến trình thu và xoay vòng; giữ 30 ngày | NFR-09-01, NFR-09-06 |
+| Theo dõi | Dịch vụ bên ngoài gọi `/api/health`; cảnh báo khi ngừng phản hồi quá 5 phút | NFR-09-04, NFR-09-05 |
+| Sao lưu | `pg_dump` hằng ngày ngoài giờ mở cửa, cùng thư mục ảnh tải lên; mã hóa; đẩy sang kho tách biệt; giữ 30 ngày; diễn tập khôi phục | NFR-11 |
 
-Lệnh được chạy qua SSH trên VPS; không có giao diện web tương ứng (US-01-12).
+## 13. Triển khai
 
-## 9. Triển khai
+### 13.1. Các môi trường
 
-### 9.1. Môi trường phát triển
+| Môi trường | Nơi chạy | Cách chạy | Email |
+|---|---|---|---|
+| Phát triển | Máy của thành viên | Docker Compose chạy PostgreSQL 18 và Mailpit; web và api chạy bằng pnpm để tự tải lại | Mailpit hứng email, không gửi ra ngoài |
+| Kiểm thử | VPS | Cài trực tiếp như môi trường thật (ADR-0001) | Dịch vụ email thật, chỉ gửi tới địa chỉ của nhóm |
+| Thật | VPS | Cài trực tiếp: nginx, Node.js, PostgreSQL, trình quản lý tiến trình | Dịch vụ email thật |
 
-- Docker Compose chạy **PostgreSQL 18 và Mailpit** (hứng email, xem qua giao diện web của Mailpit).
-- `apps/web` và `apps/api` chạy trực tiếp trên máy bằng pnpm để tự tải lại khi sửa mã.
-- Có chạy nginx trong Compose để mô phỏng định tuyến hay để Next.js chuyển tiếp `/api` khi phát triển: chốt trong #17.
+Chi tiết Docker Compose trong #17; trình quản lý tiến trình (systemd hoặc PM2) và việc dùng chung hay tách VPS cho môi trường kiểm thử trong #18.
 
-### 9.2. Môi trường kiểm thử và môi trường thật
+### 13.2. Sơ đồ triển khai
+
+**Môi trường phát triển** — Docker chỉ chạy dịch vụ phụ trợ (ADR-0001):
+
+```mermaid
+flowchart LR
+  dev([Lập trình viên]) --> browser["Trình duyệt"]
+  subgraph PC ["Máy phát triển"]
+    browser --> web["apps/web<br/>pnpm dev"]
+    browser --> api["apps/api<br/>pnpm dev"]
+    web --> api
+    subgraph compose ["Docker Compose"]
+      db[("PostgreSQL 18")]
+      mailpit["Mailpit<br/>hứng email"]
+    end
+    api --> db
+    api -- SMTP --> mailpit
+    browser -- "xem email" --> mailpit
+  end
+```
+
+**Môi trường kiểm thử và môi trường thật** — cài trực tiếp trên VPS, không dùng Docker (ADR-0001):
 
 ```mermaid
 flowchart LR
   internet([Internet]) -- "443 HTTPS" --> nginx
-  subgraph VPS ["VPS (cài trực tiếp, không Docker)"]
-    nginx[nginx + chứng chỉ Let's Encrypt]
+  subgraph VPS ["VPS"]
+    nginx["nginx<br/>chứng chỉ Let's Encrypt"]
     subgraph pm ["Trình quản lý tiến trình"]
-      web["Next.js<br/>127.0.0.1:3000"]
-      api["NestJS<br/>127.0.0.1:4000"]
+      web["Next.js standalone<br/>127.0.0.1:3000"]
+      api["NestJS + tác vụ nền<br/>127.0.0.1:4000"]
     end
     db[("PostgreSQL 18<br/>127.0.0.1:5432")]
-    backup[Sao lưu hằng ngày]
-    nginx --> web
-    nginx --> api
+    cli["Công cụ dòng lệnh<br/>migration, khởi tạo quản trị viên"]
+    backup["Sao lưu hằng ngày<br/>pg_dump + ảnh tải lên"]
+    nginx -- "/" --> web
+    nginx -- "/api" --> api
     web --> api
     api --> db
+    cli --> db
     backup --> db
   end
-  api -- SMTP --> mail[Dịch vụ gửi email]
-  backup -- "mã hóa" --> offsite[(Kho lưu trữ tách biệt)]
-  monitor[Dịch vụ theo dõi bên ngoài] -- "GET /api/health" --> nginx
+  operator([Người vận hành]) -- SSH --> cli
+  api -- SMTP --> mail["Dịch vụ gửi email"]
+  backup -- "mã hóa" --> offsite[("Kho lưu trữ tách biệt")]
+  monitor["Dịch vụ theo dõi"] -- "GET /api/health" --> nginx
 ```
 
-- Chỉ mở cổng 80 (chuyển sang 443), 443 và SSH. PostgreSQL chỉ lắng nghe trên `127.0.0.1`.
-- Next.js và NestJS chạy dưới trình quản lý tiến trình (systemd hoặc PM2, chốt trong #18), tự khởi động lại khi lỗi và khi máy chủ khởi động lại (NFR-03-02).
-- Sao lưu PostgreSQL hằng ngày, mã hóa, đẩy sang kho lưu trữ tách khỏi VPS, giữ 30 ngày (NFR-11).
-- Dịch vụ theo dõi bên ngoài gọi `/api/health` để cảnh báo khi hệ thống ngừng phản hồi (NFR-09-05).
-- Môi trường kiểm thử và môi trường thật cài giống hệt nhau; đặt chung một VPS hay hai VPS riêng: chốt trong #18.
+### 13.3. Các bước triển khai
 
-**Các bước triển khai:**
-
-1. Build `apps/web` và `apps/api`.
+1. Build `apps/web` (standalone) và `apps/api`.
 2. Đưa bản build lên VPS.
-3. Chạy migration bằng TypeORM CLI; nếu lỗi thì dừng, phiên bản đang chạy không bị ảnh hưởng (migration quay lui toàn bộ, ADR-0002).
+3. Chạy migration; nếu lỗi thì dừng, phiên bản đang chạy không bị ảnh hưởng vì migration quay lui toàn bộ.
 4. Khởi động lại Next.js và NestJS qua trình quản lý tiến trình.
 5. Kiểm tra `/api/health`.
 
-## 10. Đối chiếu yêu cầu phi chức năng
+## 14. Danh sách quyết định kiến trúc
+
+| # | Quyết định | Nguồn |
+|---|---|---|
+| D1 | Bộ công nghệ: TypeScript, Next.js 16, NestJS 12, PostgreSQL 18, nginx, pnpm; Docker chỉ khi phát triển; email qua SMTP | ADR-0001 |
+| D2 | ORM: TypeORM 1.x; migration chạy bằng CLI; không dùng `synchronize` | ADR-0002 |
+| D3 | Monolith mô-đun, client–server, một máy chủ | Mục 1 |
+| D4 | Backend: module theo nghiệp vụ, phân lớp Controller → Service → Repository/Entity | Mục 5 |
+| D5 | Frontend: module giao diện theo nghiệp vụ; không chứa nghiệp vụ; không dùng Server Actions và thư viện trạng thái toàn cục | Mục 6 |
+| D6 | REST/JSON, tiền tố `/api`, cùng nguồn nên không bật CORS, không đánh phiên bản API | Mục 8 |
+| D7 | Kiểm tra đầu vào bằng Zod trong `packages/shared` | Mục 4 |
+| D8 | Phiên đăng nhập lưu ở máy chủ, cookie `HttpOnly` | Mục 10 |
+| D9 | Mỗi bảng thuộc một module; ghi chéo qua Service; module chỉ đọc được truy vấn trực tiếp | Mục 5.3, 7 |
+| D10 | Mượn trả: giao dịch, khóa hồ sơ độc giả và bản sách, partial unique index | Mục 9.2 |
+| D11 | Nhật ký kiểm toán và kết quả idempotency ghi tường minh trong cùng giao dịch với thao tác | Mục 5.4 |
+| D12 | Email qua Transactional Outbox; tác vụ nền trong tiến trình API | Mục 11 |
+| D13 | Không dùng cache server, message broker, microservice | Mục 1.3 |
+| D14 | Component giao diện tổ chức theo Atomic Design | Mục 6.4 |
+| D15 | Trong mỗi module giao diện tách logic (`api/`, `model/`, `hooks/`) và giao diện (`components/`), màn hình (`screens/`) nối hai phần; chỉ trang và hook gọi API | Mục 6.3 |
+
+Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách thành ADR khi thay đổi.
+
+## 15. Rủi ro và nợ kỹ thuật
+
+| Rủi ro | Giảm thiểu |
+|---|---|
+| Một VPS là điểm lỗi đơn | Sao lưu và diễn tập khôi phục (NFR-11); mục tiêu sẵn sàng 99,5% đã tính tới một máy chủ |
+| Hai ứng dụng (web, api) tốn công thiết lập trong thời gian 1 tháng | Monorepo và `packages/shared`; dựng khung một lần trong Sprint 0 (#16, #17) |
+| Ranh giới module bị phá dần khi gấp tiến độ (gọi thẳng Repository của module khác) | Review theo quy tắc mục 5.3; về sau có thể thêm luật kiểm tra import trong ESLint (#16) |
+| Module chỉ đọc truy vấn trực tiếp bảng của module khác nên phụ thuộc cấu trúc bảng | Giới hạn trong `search`, `reports`; có kiểm thử tích hợp (#20) |
+| Đổi sang nhiều tiến trình API về sau | Tác vụ nền đã an toàn khi chạy nhiều tiến trình (mục 11); phiên lưu trong cơ sở dữ liệu nên không gắn với một tiến trình |
+
+## 16. Đối chiếu yêu cầu phi chức năng
 
 | Yêu cầu | Mục |
 |---|---|
-| NFR-01 Hiệu năng | 3 (gọi API nội bộ từ máy chủ Next.js), 4 (module chỉ đọc truy vấn trực tiếp) |
-| NFR-02 Khả năng mở rộng | 7 (tác vụ nền an toàn khi chạy nhiều tiến trình) |
-| NFR-03 Tính sẵn sàng | 9.2 (trình quản lý tiến trình, theo dõi bên ngoài) |
-| NFR-04 Độ tin cậy | 4 (giao dịch nhiều module), 5 (chống gửi trùng), 7 (outbox) |
-| NFR-05 Bảo mật | 3, 5, 6 |
-| NFR-09 Khả năng quan sát | 5 (log, kiểm tra tình trạng), 7 (đối soát), 9.2 (theo dõi) |
-| NFR-10 Toàn vẹn dữ liệu | 4, 5 (nhật ký kiểm toán chỉ ghi thêm), 7 (đối soát) |
-| NFR-11 Sao lưu, phục hồi | 9.2 |
+| NFR-01 Hiệu năng | 3, 5.3 (module chỉ đọc), 6.5 (Server Component), 7.2 (index tìm kiếm) |
+| NFR-02 Khả năng mở rộng | 11, 15 |
+| NFR-03 Tính sẵn sàng | 6.7 (trang lỗi), 12, 13 |
+| NFR-04 Độ tin cậy | 5.4 (chống gửi trùng), 9.2, 11 |
+| NFR-05 Bảo mật | 5.4, 7.2, 10 |
+| NFR-06 Khả năng bảo trì | 1.2, 4, 5, 6.3 (tách logic và giao diện, kiểm thử theo từng phần), 6.4 (component tái sử dụng theo Atomic Design) |
+| NFR-07 Tính dễ sử dụng | 6.1, 6.4 (kiểm tra biến thể nội dung), 6.7 |
+| NFR-08 Khả năng tiếp cận | 6.4 (style nền đạt tương phản), 6.7 |
+| NFR-09 Khả năng quan sát | 5.4, 11, 12 |
+| NFR-10 Toàn vẹn dữ liệu | 5.3, 7.2, 9.2, 11 |
+| NFR-11 Sao lưu, phục hồi | 12 |
 
-## 11. Để lại cho các issue khác
+## 17. Để lại cho các issue khác
 
 | Nội dung | Issue |
 |---|---|
-| Quy tắc đặt tên bảng, cột; kiểu khóa chính; sơ đồ dữ liệu chi tiết | #14 |
-| Định dạng lỗi, phân trang, idempotency, phiên bản trong API | #15 |
-| Hiện thực cấu trúc monorepo, công cụ, CI | #16 |
+| Quy ước đặt tên (thư mục, tệp, class, component, biến, giá trị trạng thái, đường dẫn API, trường JSON, bảng, cột, biến môi trường) và quy ước viết mã | #29 |
+| Sơ đồ dữ liệu chi tiết, naming strategy của TypeORM theo #29, kiểu khóa chính, cách tìm kiếm không dấu | #14 |
+| Định dạng lỗi, mã trạng thái, phân trang, idempotency, phiên bản trong API | #15 |
+| Hiện thực monorepo, công cụ, CI, luật kiểm tra import | #16 |
 | Docker Compose cho môi trường phát triển | #17 |
-| Trình quản lý tiến trình, số lượng VPS, script cài đặt và triển khai | #18 |
-| Thư viện giao diện | #19 |
+| Trình quản lý tiến trình, số VPS, script cài đặt và triển khai | #18 |
+| Thư viện component giao diện (làm nền cho atoms), thư viện form, style nền, công cụ thư viện mẫu (ví dụ Storybook), danh sách component đầu tiên theo từng cấp Atomic Design | #19 |
 | Công cụ và cách tổ chức kiểm thử | #20 |
 | Nhà cung cấp email, tên miền | #21 |
