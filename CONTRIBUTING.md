@@ -29,7 +29,7 @@ develop
 1. Chia issue công việc thành các sub-issue.
 2. Tạo **nhánh chính** của issue từ `develop` (từ `main` nếu là hotfix).
 3. Mỗi sub-issue: tạo nhánh từ nhánh chính, commit từng thay đổi riêng biệt, mở PR vào nhánh chính, kiểm tra, merge, xóa nhánh sub-issue, **đóng tay sub-issue**.
-4. Khi mọi sub-issue đã merge vào nhánh chính: mở PR từ nhánh chính vào `develop` (hoặc `main` nếu là hotfix), kiểm tra (nên nhờ thành viên còn lại review), **Squash and merge thành 1 commit duy nhất**, xóa nhánh chính, **đóng tay issue công việc**.
+4. Khi mọi sub-issue đã merge vào nhánh chính: mở PR từ nhánh chính vào `develop` (hoặc `main` nếu là hotfix), tự review theo danh sách "Người review (hoặc người tự merge) kiểm tra" ở mục 6 và chờ CI xanh, **Squash and merge thành 1 commit duy nhất**, xóa nhánh chính, **đóng tay issue công việc**.
 
 ### 1.3. Issue không có sub-issue
 
@@ -107,7 +107,7 @@ gh issue develop 31 --base feat/30-login --name feat/30-31-login-api --checkout
 1. Có issue trước, rồi mới tạo nhánh. Mỗi nhánh chỉ làm một issue hoặc một sub-issue.
 2. Khi bắt đầu làm: gán mình vào issue và chuyển thẻ trên [GitHub Project](https://github.com/users/BookDang/projects/4) sang `In Progress`.
 3. Giữ nhánh sub-issue ngắn: mục tiêu tối đa 1 ngày. Sub-issue lớn hơn thì tách tiếp.
-4. **Cập nhật nhánh chính** khi `develop` có thay đổi mới: `git merge develop`. Không rebase nhánh chính vì nhiều nhánh sub-issue tạo từ nó và có thể cả hai thành viên cùng dùng.
+4. **Cập nhật nhánh chính** khi `develop` có thay đổi mới: `git merge develop`. Không rebase nhánh chính vì các nhánh sub-issue được tạo từ nó; rebase làm thay đổi lịch sử mà các nhánh đó đang dựa vào.
 5. **Cập nhật nhánh sub-issue** khi nhánh chính có thay đổi mới: `git rebase feat/30-login` (nhánh sub-issue chỉ một người làm).
 
 ## 5. Commit
@@ -181,7 +181,7 @@ d4e5f6a docs(architecture)(#11): add ADR-0001 tech stack
 
 ## 6. Pull Request
 
-**Mọi thay đổi đều đi qua PR, nhưng approve không bắt buộc:** người mở PR được tự merge khi đã đạt các điều kiện merge bên dưới. Nên nhờ thành viên còn lại review với PR nhánh chính của issue và các thay đổi có rủi ro (mượn trả, phân quyền, cơ sở dữ liệu).
+**Mọi thay đổi đều đi qua PR, nhưng approve không bắt buộc:** người mở PR được tự merge khi đã đạt các điều kiện merge bên dưới. Dự án do một người phát triển nên người mở PR tự review: đọc lại toàn bộ diff theo danh sách "Người review (hoặc người tự merge) kiểm tra" bên dưới, kỹ hơn với PR nhánh chính của issue và các thay đổi có rủi ro (mượn trả, phân quyền, cơ sở dữ liệu).
 
 | | PR sub-issue | PR nhánh chính |
 |---|---|---|
