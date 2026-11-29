@@ -57,9 +57,10 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 | Thư mục trong `packages/shared` | `src/<module>/`, tên trùng với module API; `src/common/` cho phần dùng chung giữa các module (phân trang, định dạng lỗi, ngày giờ) | `shared/src/loans/loan.schema.ts`, `shared/src/common/date-time.ts` |
 | Tệp migration | Tên do TypeORM CLI sinh: `<timestamp>-<DescriptionInPascalCase>.ts`, phần mô tả bằng tiếng Anh | `1764400000000-CreateLoans.ts` |
 | Tệp component React | `PascalCase.tsx`, trùng tên component được export | `CheckoutCart.tsx`, `FormField.tsx` |
-| Tệp trang Next.js | Theo quy ước của Next.js | `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx` |
+| Tệp trang Next.js | Theo quy ước của Next.js | `page.tsx`, `layout.tsx`, `route.ts`, `error.tsx`, `not-found.tsx`, `proxy.ts` (Next.js 16, tên cũ `middleware.ts`) |
 | Tệp hook | `useXxx.ts`, trùng tên hook | `useCheckout.ts` |
-| Tệp gọi API (web) | `<module>.server.ts`, `<module>.client.ts` | `loans.server.ts`, `loans.client.ts` |
+| Tệp gọi API của module (web, SDK và khóa truy vấn — ADR-0003) | `<module>.api.ts`, `<module>.queries.ts` | `loans.api.ts`, `loans.queries.ts` |
+| Bộ gọi HTTP (web, `lib/api`) | `http.<nơi-chạy>.ts`; phần chỉ chạy ở máy chủ có đuôi `.server.ts` | `http.server.ts`, `http.client.ts`, `upstream.server.ts` |
 | Tệp schema Zod (`shared`) | `<đối-tượng>.schema.ts` | `loan.schema.ts` |
 | Tệp kiểu dữ liệu (`shared`) | `<đối-tượng>.types.ts` | `loan.types.ts` |
 | Tệp hằng số (`shared`) | `<đối-tượng>.constants.ts` | `loan.constants.ts` |
