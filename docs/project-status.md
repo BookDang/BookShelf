@@ -104,7 +104,7 @@ Một User Story chỉ được coi là hoàn thành khi:
 
 ## 4. Lộ trình sprint
 
-**Độ dài sprint:** nhóm 2 người làm ngoài giờ nên sprint không cố định theo thời gian. Một sprint kết thúc khi mọi issue của sprint đã hoàn thành. Mục tiêu mỗi sprint là 3 ngày; sprint vượt quá 3 ngày cần được nhắc và xem lại phạm vi. Với 8 sprint, tổng thời gian mục tiêu khoảng 24 ngày.
+**Độ dài sprint:** dự án do một người làm ngoài giờ nên sprint không cố định theo thời gian. Một sprint kết thúc khi mọi issue của sprint đã hoàn thành. Mục tiêu mỗi sprint là 3 ngày; sprint vượt quá 3 ngày cần được nhắc và xem lại phạm vi. Với 8 sprint, tổng thời gian mục tiêu khoảng 24 ngày.
 
 Lộ trình là dự kiến, được điều chỉnh sau mỗi buổi review sprint với thư viện. Thứ tự dựa trên mức ưu tiên và phụ thuộc giữa các chức năng (mục 5 của [functional-requirements.md](requirements/functional-requirements.md)): làm toàn bộ story Must trước để sớm có luồng nghiệp vụ chính chạy được, sau đó mới làm story Should.
 
@@ -271,6 +271,7 @@ Các việc bắt buộc trước khi đưa vào sử dụng:
 | 29/11/2026 | Hai thành viên thống nhất kiến trúc tổng thể (#13). |
 | 29/11/2026 | Thêm việc #29 (quy ước đặt tên và viết mã) vào Sprint 0, làm trước #14, #15, #16. |
 | 29/11/2026 | Viết đề xuất kiến trúc tổng thể (`docs/architecture/overview.md`), chờ hai thành viên thống nhất: Monolith mô-đun, backend theo module và phân lớp, frontend theo module với Atomic Design và tách logic, giao diện; dữ liệu, API, luồng mượn sách, bảo mật, vận hành, triển khai. |
+| 29/11/2026 | Điều chỉnh tài liệu theo thực tế: dự án do một người phát triển (dùng hai tài khoản Git), không phải nhóm 2 người. Sửa ADR-0001, overview, độ dài sprint; CONTRIBUTING chuyển sang tự review theo danh sách kiểm tra và CI (#41). Các dòng nhật ký cũ ghi "hai thành viên" giữ nguyên. |
 | 28/11/2026 | ADR-0002: chọn TypeORM 1.x làm ORM; thử nghiệm khóa dòng, partial unique index, migration quay lui và `unaccent` trên PostgreSQL 18 đều đạt. |
 | 28/11/2026 | ADR-0001: đổi cơ sở dữ liệu từ MySQL sang PostgreSQL 18; Docker chỉ dùng khi phát triển; email gửi qua dịch vụ SMTP bên ngoài. |
 | 28/11/2026 | Chốt công nghệ: nginx, Next.js, NestJS, MySQL. Đổi cách tính sprint: kết thúc khi xong mọi issue, mục tiêu 3 ngày mỗi sprint; thêm thời gian dự kiến cho từng sprint. |

@@ -6,7 +6,7 @@
 
 ## Bối cảnh
 
-- Nhóm phát triển gồm 2 người, quen với hệ sinh thái JavaScript/TypeScript, làm ngoài giờ.
+- Dự án do một người phát triển, quen với hệ sinh thái JavaScript/TypeScript, làm ngoài giờ.
 - Mục tiêu hoàn thành MVP trong khoảng 1 tháng (8 sprint, mục tiêu 3 ngày mỗi sprint — xem [project-status.md](../../project-status.md)).
 - Hệ thống triển khai trên VPS do nhóm tự quản lý.
 - Các yêu cầu ảnh hưởng trực tiếp tới lựa chọn công nghệ:
@@ -80,7 +80,7 @@
 
 **Tích cực:**
 
-- Một ngôn ngữ cho toàn bộ hệ thống; hai thành viên có thể hỗ trợ nhau ở cả frontend lẫn backend.
+- Một ngôn ngữ cho toàn bộ hệ thống; một người làm được cả frontend lẫn backend mà không phải chuyển đổi ngôn ngữ và công cụ.
 - Đáp ứng các yêu cầu về giao dịch, toàn vẹn dữ liệu và HTTPS bằng công nghệ phổ biến, ít rủi ro.
 
 **Tiêu cực và rủi ro:**

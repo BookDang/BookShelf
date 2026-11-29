@@ -59,7 +59,7 @@ flowchart TB
 
 | Kiến trúc hoặc kỹ thuật | Lý do không áp dụng |
 |---|---|
-| Microservices | Nhóm 2 người, 1 máy chủ, 200 người dùng đồng thời: chi phí vận hành nhiều dịch vụ lớn hơn lợi ích. Monolith mô-đun giữ ranh giới rõ để tách sau nếu cần |
+| Microservices | Một người phát triển, 1 máy chủ, 200 người dùng đồng thời: chi phí vận hành nhiều dịch vụ lớn hơn lợi ích. Monolith mô-đun giữ ranh giới rõ để tách sau nếu cần |
 | Kiến trúc lục giác / Clean Architecture đầy đủ | Thêm nhiều lớp trừu tượng (port, adapter, use case) không cần thiết với một cơ sở dữ liệu và một ORM; phân lớp trong module là đủ |
 | CQRS, Event Sourcing | Nghiệp vụ là thao tác ghi đọc trực tiếp; module chỉ đọc (`search`, `reports`) đã tách phần đọc ở mức cần thiết |
 | Message broker (RabbitMQ, Kafka…) | Tác vụ nền ít và đơn giản; bảng outbox trong PostgreSQL đáp ứng được |
