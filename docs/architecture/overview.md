@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống — BookShelf
 
-- **Trạng thái:** Đề xuất, chờ hai thành viên đọc và thống nhất (tiêu chí hoàn thành của #13). Chuyển thành "Đã thống nhất" khi PR của #13 được merge; sau đó cập nhật khi kiến trúc thay đổi
+- **Trạng thái:** Đã thống nhất (29/11/2026). Cập nhật tài liệu khi kiến trúc thay đổi; thay đổi lớn hoặc khó đảo ngược được ghi thành ADR
 - **Issue:** #13
 - **Dựa trên:** [ADR-0001 — Bộ công nghệ](adr/0001-tech-stack.md), [ADR-0002 — ORM và migration](adr/0002-orm.md), [yêu cầu hệ thống](../requirements/)
 
