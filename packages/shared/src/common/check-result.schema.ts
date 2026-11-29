@@ -16,6 +16,11 @@ export const checkResultSchema = z.object({
 });
 export type CheckResult = z.infer<typeof checkResultSchema>;
 
+export const loanEligibilitySchema = checkResultSchema.extend({
+  remainingLoans: z.number().int().nonnegative(),
+});
+export type LoanEligibility = z.infer<typeof loanEligibilitySchema>;
+
 // Added to a successful response when the action went ahead with warnings
 // (for example a loan transferred to a member who is not eligible — BR-05-19)
 export const warningsSchema = z.array(reasonSchema);
