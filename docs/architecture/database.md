@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu — BookShelf
 
-- **Trạng thái:** Đề xuất, chờ thống nhất
+- **Trạng thái:** Đã thống nhất (29/11/2026)
 - **Issue:** #32 (sub-issue của #14)
 - **Liên quan:** [Kiến trúc tổng thể](overview.md) mục 7 (mô hình khái niệm, nguyên tắc dữ liệu), [ADR-0002](adr/0002-orm.md) (TypeORM), [Quy ước đặt tên và viết mã](../development/coding-conventions.md) mục 7 (tên bảng, cột, ràng buộc)
 
