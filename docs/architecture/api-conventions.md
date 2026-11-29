@@ -1,16 +1,16 @@
 # Quy ước API — BookShelf
 
 - **Trạng thái:** Đã thống nhất (29/11/2026)
-- **Issue:** #15
+- **Issue:** #15; mục 11 cập nhật theo #45 ([ADR-0003](adr/0003-tanstack-query.md), [ADR-0004](adr/0004-nextjs-gateway.md))
 - **Liên quan:** [Kiến trúc tổng thể](overview.md) mục 6.5–6.7 (giao diện gọi API), 8 (giao tiếp API), 10 (bảo mật); [Quy ước đặt tên và viết mã](../development/coding-conventions.md) mục 5 (tên đường dẫn, trường JSON, mã lỗi); [Thiết kế cơ sở dữ liệu](database.md) (`version`, `idempotency_keys`)
 
-Tài liệu quy định cách API nhận và trả dữ liệu, nhất là khi có lỗi, để mọi endpoint cùng một kiểu và giao diện xử lý lỗi bằng một bộ gọi HTTP dùng chung. Tên đường dẫn, trường JSON và mã lỗi theo quy ước đặt tên mục 5, không lặp lại ở đây.
+Tài liệu quy định cách API nhận và trả dữ liệu, nhất là khi có lỗi, để mọi endpoint cùng một kiểu và giao diện xử lý lỗi bằng hai bộ gọi HTTP dùng chung một phần lõi (mục 11). Tên đường dẫn, trường JSON và mã lỗi theo quy ước đặt tên mục 5, không lặp lại ở đây.
 
 ## 1. Nguyên tắc
 
 | # | Nguyên tắc |
 |---|---|
-| A1 | REST, dữ liệu JSON, tiền tố chung `/api`, cùng nguồn với giao diện nên không bật CORS (overview mục 8) |
+| A1 | REST, dữ liệu JSON, tiền tố chung `/api`, cùng nguồn với giao diện nên không bật CORS (overview mục 8). Trình duyệt chỉ gọi Next.js; Next.js chuyển tiếp mỏng tới NestJS, giữ nguyên mã HTTP và nội dung ([ADR-0004](adr/0004-nextjs-gateway.md)) |
 | A2 | **Mã HTTP cho biết kết quả.** Lỗi luôn trả mã 4xx hoặc 5xx với định dạng lỗi ở mục 5; **không bao giờ trả 200 kèm nội dung báo lỗi** (kiểu `{ "success": false }`) |
 | A3 | **Phản hồi thành công trả dữ liệu trực tiếp**, không bọc trong `{ "data": … }` |
 | A4 | **Kết quả "không đạt" là câu trả lời hợp lệ, không phải lỗi** khi endpoint được hỏi để kiểm tra (ví dụ độc giả có đủ điều kiện mượn không): trả 200 với trường kết quả tường minh ở mục 4, giao diện bắt buộc đọc trường đó |
@@ -123,6 +123,8 @@ Lỗi 500 chỉ trả `detail` chung ("Đã xảy ra lỗi, vui lòng thử lạ
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | Đăng nhập sai quá ngưỡng, tạm chặn (NFR-05-03); kèm header `Retry-After` (giây) |
 | 4xx khác | `REQUEST_REJECTED` | Lỗi 4xx do framework trả mà không thuộc các dòng trên |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
+| 502 | `UPSTREAM_UNAVAILABLE` | Do tầng chuyển tiếp của Next.js trả: không kết nối được NestJS (ADR-0004) |
+| 504 | `UPSTREAM_TIMEOUT` | Do tầng chuyển tiếp của Next.js trả: NestJS không trả lời trong thời gian chờ (ADR-0004) |
 
 Mã nghiệp vụ của từng module định nghĩa trong `packages/shared/src/<module>/` khi hiện thực nghiệp vụ đó, kèm câu thông báo tiếng Việt.
 
@@ -183,24 +185,74 @@ Bắt buộc với các thao tác mượn, trả, hủy phiếu, chuyển phiế
 
 Giao diện hiển thị thời điểm theo `dd/MM/yyyy HH:mm`, múi giờ UTC+7 (GEN-08), bằng hàm định dạng trong `packages/shared`; API không trả chuỗi đã định dạng.
 
-## 11. Phía giao diện: bộ gọi HTTP dùng chung
+## 11. Phía giao diện: xử lý lỗi theo tầng
 
-Mọi lời gọi API của giao diện đi qua bộ gọi dùng chung trong `apps/web/src/lib/api/`, cả phía máy chủ Next.js (`*.server.ts`) và phía trình duyệt (`*.client.ts`) (overview mục 6.3, 6.5).
+Theo [ADR-0003](adr/0003-tanstack-query.md) (mô hình 5 tầng, TanStack Query) và [ADR-0004](adr/0004-nextjs-gateway.md) (Next.js là cổng duy nhất). Mỗi tầng chỉ làm đúng việc của mình; không tầng nào nuốt lỗi hay biến lỗi thành kết quả thành công.
 
-| Tình huống | Bộ gọi xử lý |
-|---|---|
-| 2xx | Kiểm tra nội dung bằng schema Zod của endpoint (A5). Khớp: trả dữ liệu có kiểu. **Không khớp** (ví dụ nginx trả trang HTML, hoặc API trả sai dạng): ném lỗi `UNEXPECTED_RESPONSE` và ghi log |
-| 204 | Không đọc nội dung |
-| 4xx, 5xx có `application/problem+json` | Ném `ApiError` có `status`, `code`, `detail`, `errors` |
-| 4xx, 5xx không phải `application/problem+json` (ví dụ 502 từ nginx) | Ném `ApiError` với `code` `UNEXPECTED_RESPONSE` và câu thông báo chung |
-| **401** | **Chuyển về `/login`** kèm đường dẫn hiện tại để quay lại sau khi đăng nhập (overview mục 6.6): phía máy chủ dùng `redirect()` của Next.js, phía trình duyệt chuyển trang. **Ngoại trừ** các lời gọi tới `/api/auth/*` (đăng nhập sai, kích hoạt…): lỗi được trả về cho màn hình hiển thị |
-| Lỗi mạng | Ném `ApiError` với `code` `NETWORK_ERROR` và câu thông báo chung |
+```
+Backend API (NestJS)      Error Response Contract     mục 5, 6; header X-Request-Id
+   ↓ (qua tầng chuyển tiếp của Next.js: giữ nguyên mã và nội dung; tự trả 502/504 khi NestJS không trả lời)
+API Client Layer          Error Normalization         lib/api: serverHttp, browserHttp → dữ liệu đã qua schema hoặc ApiError
+   ↓
+SDK                       Business Error Semantics    features/<module>/api/<module>.api.ts
+   ↓
+TanStack Query            Error State & Retry Policy  khóa trong <module>.queries.ts
+   ↓
+UI                        Error Presentation          câu thông báo, lỗi theo trường, hành động
+```
 
-Cách màn hình dùng `ApiError`: lỗi có `errors` thì hiển thị cạnh từng trường; `VERSION_CONFLICT` thì đề nghị tải lại; 403 thì hiện trang không có quyền; 404 thì hiện trang không tìm thấy; các lỗi khác hiển thị `detail`.
+### 11.1. Hai bộ gọi HTTP
 
-`UNEXPECTED_RESPONSE` và `NETWORK_ERROR` chỉ do giao diện tạo, API không bao giờ trả.
+| Bộ gọi | Chạy ở | Gọi tới | Dùng cho |
+|---|---|---|---|
+| `serverHttp` | Máy chủ Next.js (Server Component) | NestJS trực tiếp qua `API_INTERNAL_URL`; chỉ chuyển tiếp cookie phiên | Dữ liệu ban đầu của trang |
+| `browserHttp` | Trình duyệt | `/api/...` tương đối, do tầng chuyển tiếp của Next.js nhận | Truy vấn và lệnh ghi qua TanStack Query |
 
-Cuộn vô hạn: hook của màn hình giữ `nextCursor` của lần tải trước và gửi lại khi cần tải thêm; dừng khi `nextCursor` là `null`; đổi điều kiện lọc thì xóa danh sách và tải lại từ đầu (mục 3.1).
+Cả hai theo interface `HttpClient` và dùng chung một phần lõi chuẩn hóa lỗi, nên lỗi ra giống hệt nhau ở hai phía. SDK nhận `HttpClient` từ ngoài, không import bộ gọi nào.
+
+Tầng chuyển tiếp `app/api/[...path]` **không phải** bộ gọi HTTP và không dùng `serverHttp`: chuyển nguyên request và phản hồi, không kiểm tra schema, không đổi lỗi. Nó chỉ dùng chung với `serverHttp` phần cấu hình phía máy chủ trong `lib/api/upstream.server.ts`: địa chỉ, kiểm tra đường dẫn, lọc cookie, `X-Request-Id`, thời gian chờ (ADR-0004).
+
+### 11.2. `ApiError` do API Client Layer tạo
+
+| Tình huống | `kind` | `status` | `code` |
+|---|---|---|---|
+| Phản hồi lỗi problem+json (từ NestJS hoặc tầng chuyển tiếp) | `http` | Mã HTTP | `code` trong nội dung |
+| Lỗi không phải problem+json (ví dụ trang HTML 502 từ nginx khi Next.js đang khởi động lại) | `http` | Mã HTTP | `UNEXPECTED_RESPONSE`; giữ mã HTTP thật nên 5xx vẫn được thử lại (mục 11.3) |
+| **2xx nhưng nội dung không khớp schema của endpoint** (trang HTML, `{ "success": false }`, sai dạng) | `invalid_response` | `null` | `UNEXPECTED_RESPONSE` |
+| Không gửi được request | `network` | `null` | `NETWORK_ERROR` |
+| Quá thời gian chờ | `timeout` | `null` | `TIMEOUT` |
+| Request bị hủy (đổi trang, đổi bộ lọc, TanStack Query hủy) | `cancelled` | `null` | `REQUEST_CANCELLED` |
+
+`ApiError` giữ thêm `fieldErrors` (từ `errors`), `requestId` (từ header `X-Request-Id`) và `cause` (lỗi gốc, chỉ để ghi log). `message` là `detail` của API, hoặc câu chung với các lỗi do giao diện tạo. 204 không đọc nội dung. Kết quả "không đạt" (200, `eligible: false`) khớp schema nên là dữ liệu, không phải lỗi (mục 4).
+
+`UNEXPECTED_RESPONSE`, `NETWORK_ERROR`, `TIMEOUT`, `REQUEST_CANCELLED` chỉ do giao diện tạo, API không bao giờ trả.
+
+### 11.3. Thử lại (TanStack Query)
+
+| `kind` | Truy vấn (đọc) | Lệnh ghi |
+|---|---|---|
+| `cancelled` | Không thử lại, không coi là lỗi | Như truy vấn |
+| `network`, `timeout`, `http` 5xx (kể cả 502, 504 của tầng chuyển tiếp) | Thử lại tối đa 2 lần, giãn cách 1 giây rồi 2 giây | Không tự thử lại; lệnh có `Idempotency-Key` chỉ được gửi lại với đúng khóa cũ |
+| `http` 4xx, `invalid_response` | Không thử lại | Không thử lại |
+
+Ở máy chủ không thử lại.
+
+### 11.4. Xử lý chung
+
+| Lỗi | Ai xử lý | Cách |
+|---|---|---|
+| 401 ở trình duyệt (trừ `/api/auth/*`) | TanStack Query (`QueryCache`, `MutationCache` `onError`) | Xóa cache, chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site) |
+| 401 khi render ở máy chủ | `serverHttp` | `redirect()` tới `/login?next=…` |
+| 401 từ `/api/auth/*` | Màn hình đó | Hiển thị lỗi, không chuyển trang |
+| 404 khi render ở máy chủ | Server Component (`fetchQuery`) | `notFound()` |
+
+### 11.5. Hiển thị (UI)
+
+- Câu thông báo chọn theo thứ tự: câu riêng của giao diện cho mã đó (ví dụ `NETWORK_ERROR`, `TIMEOUT`, `VERSION_CONFLICT` kèm nút tải lại), rồi `message` của lỗi (`detail` tiếng Việt của API), rồi câu chung. Chỉ tiếng Việt (CON-02).
+- Lỗi có `fieldErrors` hiển thị cạnh từng trường; 403 hiện trang không có quyền; 404 hiện trang không tìm thấy; `network`, `timeout`, 5xx kèm nút thử lại; `cancelled` không hiện gì.
+- Không hiện `cause`, stack, `requestId` hay mã kỹ thuật cho người dùng (NFR-07-03).
+
+Cuộn vô hạn: dùng `useInfiniteQuery`, `getNextPageParam` trả `nextCursor`; dừng khi `nextCursor` là `null`; đổi điều kiện lọc là đổi khóa truy vấn, nên tải lại từ đầu (mục 3.1).
 
 ## 12. Hiện thực
 
@@ -209,7 +261,11 @@ Cuộn vô hạn: hook của màn hình giữ `nextCursor` của lần tải tr�
 | Schema và kiểu dùng chung: định dạng lỗi, mã lỗi chung, hai kiểu phân trang, `CheckResult` | `packages/shared/src/common/` | #15 |
 | Mã hóa và giải mã con trỏ (keyset) | `apps/api/src/common/` | #15 (hàm dùng chung); từng endpoint khi hiện thực |
 | Pipe kiểm tra đầu vào bằng Zod, exception filter chuyển mọi lỗi về định dạng mục 5 | `apps/api/src/common/` | #15 |
-| Bộ gọi HTTP dùng chung của giao diện (mục 11) | `apps/web/src/lib/api/` | #15; các module giao diện dùng lại khi tích hợp màn hình với API |
+| Bộ gọi HTTP dùng chung của giao diện, phiên bản đầu | `apps/web/src/lib/api/` | #15 |
+| `serverHttp`, `browserHttp`, `ApiError` có `kind`, timeout, hủy, `X-Request-Id`; `upstream.server.ts` và tầng chuyển tiếp `app/api/[...path]` (mục 11.1, 11.2, ADR-0004) | `apps/web/src/lib/api/`, `apps/web/src/app/api/`, `apps/api/src/common/` | #46 |
+| SDK theo module, mã lỗi nghiệp vụ có kiểu | `features/<module>/api/`, `packages/shared/src/<module>/` | #47 |
+| TanStack Query: quy tắc thử lại, xử lý chung 401 (mục 11.3, 11.4) | `apps/web/src/lib/query/` | #48 |
+| Hiển thị lỗi (mục 11.5) | `apps/web/src/lib/`, component | #49, phối hợp #19 |
 | Xác thực, kiểm tra `Origin`, giới hạn đăng nhập sai | `auth`, `common` | Sprint 1 |
 | `Idempotency-Key` | `common` (`IdempotencyService`) | Sprint 4 |
 | Mã nghiệp vụ của từng module | `packages/shared/src/<module>/` | Khi hiện thực nghiệp vụ |
