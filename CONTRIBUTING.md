@@ -2,6 +2,8 @@
 
 Tài liệu quy định cách chia issue, tạo nhánh, commit và Pull Request (PR) cho dự án. Mọi thành viên làm theo quy trình này cho mọi thay đổi, kể cả thay đổi tài liệu.
 
+Quy ước đặt tên và viết mã (tên tệp, biến, class, API, bảng, cột…) nằm trong [docs/development/coding-conventions.md](docs/development/coding-conventions.md). Người review kiểm tra cả hai tài liệu.
+
 ## 1. Luồng làm việc
 
 ### 1.1. Các cấp issue
