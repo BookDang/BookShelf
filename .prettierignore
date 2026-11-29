@@ -1,0 +1,8 @@
+# Documents keep their hand-written tables; Prettier only formats code and config
+*.md
+
+pnpm-lock.yaml
+**/dist/
+**/.next/
+**/coverage/
+**/next-env.d.ts
