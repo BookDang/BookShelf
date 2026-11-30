@@ -9,7 +9,10 @@ const DEFAULT_PORT = 4000;
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
-  await app.listen(Number(process.env.PORT ?? DEFAULT_PORT), process.env.HOST ?? DEFAULT_HOST);
+  await app.listen(
+    Number(process.env.API_PORT ?? DEFAULT_PORT),
+    process.env.API_HOST ?? DEFAULT_HOST,
+  );
 }
 
 await bootstrap();
