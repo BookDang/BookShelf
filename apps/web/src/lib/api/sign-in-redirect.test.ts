@@ -12,4 +12,10 @@ describe("buildSignInPath", () => {
     expect(buildSignInPath("https://evil.example")).toBe("/login");
     expect(buildSignInPath("//evil.example")).toBe("/login");
   });
+
+  it("drops paths that browsers turn into another site", () => {
+    expect(buildSignInPath("/\\evil.example")).toBe("/login");
+    expect(buildSignInPath("/\t/evil.example")).toBe("/login");
+    expect(buildSignInPath("/\n/evil.example")).toBe("/login");
+  });
 });
