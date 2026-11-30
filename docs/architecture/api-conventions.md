@@ -64,7 +64,7 @@ Dùng cho endpoint **hỏi để kiểm tra** hoặc thao tác **cho phép làm 
 | Trường hợp | Phản hồi |
 |---|---|
 | Kiểm tra điều kiện mượn của độc giả (FR-04-10) | `{ "eligible": false, "reasons": [{ "code": "MEMBER_HAS_OVERDUE_ITEMS", "message": "Độc giả đang có 2 lượt mượn quá hạn" }], "remainingLoans": 3 }` |
-| Quét bản sách ở quầy (FR mục 4.8 bước 2) | `{ "eligible": false, "reasons": [{ "code": "COPY_NOT_ELIGIBLE", "message": "Bản sách đang được mượn, không cho mượn được" }] }` |
+| Quét bản sách ở quầy (FR mục 4.8 bước 2) | `{ "eligible": false, "reasons": [{ "code": "COPY_NOT_ELIGIBLE", "message": "Bản sách đang được mượn, không cho mượn được" }], "copy": null }`. Khi đạt: `{ "eligible": true, "reasons": [], "copy": { "id": 15, "copyCode": "…", … } }`, `copy` là bản sách để thêm vào giỏ |
 | Chuyển phiếu khi độc giả mới không đủ điều kiện (BR-05-19): chỉ cảnh báo | Phiếu mới và `"warnings": [{ "code": "…", "message": "…" }]` |
 
 Kiểu dùng chung trong `packages/shared`: `CheckResult = { eligible: boolean; reasons: Reason[] }`, `Reason = { code: string; message: string }`; trường `warnings: Reason[]` thêm vào phản hồi khi có. Khi `eligible` là `true` thì `reasons` là mảng rỗng.
@@ -106,7 +106,7 @@ Lỗi 500 chỉ trả `detail` chung ("Đã xảy ra lỗi, vui lòng thử lạ
 
 | Mã HTTP | `code` | Khi nào |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | Dữ liệu không qua schema (sai kiểu, thiếu trường, sai định dạng, ngoài giới hạn, kể cả `pageSize` hoặc `limit` > 100 và con trỏ hỏng); kèm `errors` (GEN-01, GEN-03) |
+| 400 | `VALIDATION_FAILED` | Dữ liệu không qua schema (sai kiểu, thiếu trường, sai định dạng, ngoài giới hạn, kể cả `pageSize` hoặc `limit` > 100 và con trỏ hỏng); kèm `errors` (GEN-01, GEN-03). Nội dung request không đọc được (JSON hỏng) cũng trả mã này nhưng không có `errors`, vì không gắn được với trường nào |
 | 400 | `IDEMPOTENCY_KEY_REQUIRED` | Thao tác bắt buộc có `Idempotency-Key` mà thiếu hoặc sai định dạng (mục 8) |
 | 401 | `UNAUTHENTICATED` | Chưa đăng nhập hoặc phiên đã hết hạn (GEN-04, NFR-05-04) |
 | 401 | `INVALID_CREDENTIALS` | Sai email hoặc mật khẩu khi đăng nhập; thông báo chung, không nói trường nào sai (FR mục 4.2) |
@@ -121,12 +121,12 @@ Lỗi 500 chỉ trả `detail` chung ("Đã xảy ra lỗi, vui lòng thử lạ
 | 422 | Mã nghiệp vụ, ví dụ `LOAN_LIMIT_EXCEEDED`, `MEMBER_NOT_ACTIVE` | Dữ liệu hợp lệ về dạng nhưng vi phạm quy tắc nghiệp vụ nên thao tác bị từ chối (BR-05-05, BR-04-02…) |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | Cùng `Idempotency-Key` nhưng nội dung request khác lần trước (mục 8) |
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | Đăng nhập sai quá ngưỡng, tạm chặn (NFR-05-03); kèm header `Retry-After` (giây) |
-| 4xx khác | `REQUEST_REJECTED` | Lỗi 4xx do framework trả mà không thuộc các dòng trên |
+| 4xx khác | `REQUEST_REJECTED` | Lỗi 4xx do framework trả mà không thuộc các dòng trên; cả 405 do tầng chuyển tiếp của Next.js trả khi phương thức không được hỗ trợ (ADR-0004) |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
 | 502 | `UPSTREAM_UNAVAILABLE` | Do tầng chuyển tiếp của Next.js trả: không kết nối được NestJS (ADR-0004) |
 | 504 | `UPSTREAM_TIMEOUT` | Do tầng chuyển tiếp của Next.js trả: NestJS không trả lời trong thời gian chờ (ADR-0004) |
 
-Mã nghiệp vụ của từng module định nghĩa trong `packages/shared/src/<module>/` khi hiện thực nghiệp vụ đó, kèm câu thông báo tiếng Việt.
+Mã nghiệp vụ của từng module định nghĩa trong `packages/shared/src/<module>/` khi hiện thực nghiệp vụ đó, để API và giao diện dùng chung một danh sách mã. Câu thông báo tiếng Việt (`detail`, `message`) do API tạo khi trả lỗi hoặc lý do, vì câu có thể chứa số liệu (ví dụ "Độc giả đang có 2 lượt mượn quá hạn"); giao diện hiển thị câu đó hoặc câu riêng của mình cho mã đó (mục 11.5).
 
 **Ngoại lệ có chủ ý:** `GET /api/health` trả `{ "status", "database" }` với 200 hoặc 503 (overview mục 5.4), không theo định dạng lỗi, để công cụ theo dõi đọc được đơn giản.
 
@@ -137,7 +137,7 @@ Mã nghiệp vụ của từng module định nghĩa trong `packages/shared/src/
 
 | Nhận gì | Tên class | Ví dụ |
 |---|---|---|
-| Body | `<Hành-động><Đối-tượng>Body` | `class CreateLoanBody extends createSchemaClass(createLoanSchema) {}` dùng trong `@Body() body: CreateLoanBody` |
+| Body | `<Hành-động><Đối-tượng>Body` | `class CreateLoanBody extends createSchemaClass(createLoanInputSchema) {}` dùng trong `@Body() body: CreateLoanBody` |
 | Query | `<Đối-tượng>Query`, hoặc `<Hành-động><Đối-tượng>Query` khi cần phân biệt | `@Query() query: TitlesQuery` |
 | Tham số đường dẫn | `<Đối-tượng>Params` | `@Param() params: LoanParams` |
 
