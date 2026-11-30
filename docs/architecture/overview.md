@@ -244,7 +244,7 @@ Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều p
 | Chống gửi trùng | Service dùng chung `IdempotencyService` | Controller của thao tác mượn, trả, hủy, chuyển phiếu nhận header `Idempotency-Key` và chuyển cho Service nghiệp vụ. Service gọi `IdempotencyService` **bên trong cùng giao dịch** với thao tác: key đã xử lý thì trả lại kết quả cũ; chưa xử lý thì thực hiện thao tác và lưu kết quả cùng lúc với dữ liệu nghiệp vụ. Không làm ở Interceptor vì Interceptor nằm ngoài giao dịch, không bảo đảm thao tác và kết quả được lưu cùng nhau | NFR-04-02, P4 |
 | Chống ghi đè | Cột phiên bản TypeORM | `@VersionColumn` cho đối tượng sửa qua form; request cập nhật gửi kèm phiên bản đang xem | GEN-06 |
 | Ngày giờ | Hàm thuần trong `packages/shared`, được Service gọi | Lưu `timestamptz` (UTC). Service của API tính ngày nghiệp vụ (hạn trả, số ngày quá hạn, báo cáo theo ngày) theo `Asia/Ho_Chi_Minh` và trả kết quả trong response; web không tự tính lại | NFR-10-04, BR-05-07, BR-06-05, P1 |
-| Nhật ký ứng dụng | Logger | JSON, có mã định danh request; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
+| Nhật ký ứng dụng | Logger | `AppLogger` (`ConsoleLogger` của Nest ở chế độ JSON): mỗi dòng một đối tượng JSON gồm thời điểm, mức độ, nội dung, `requestId` và `accountId` (khi đã đăng nhập — guard xác thực gán từ Sprint 1). Middleware `requestContextMiddleware` cấp mã request (giữ `X-Request-Id` dạng UUID từ tầng chuyển tiếp của Next.js), trả lại trong header và ghi một dòng cho mỗi request (phương thức, đường dẫn không kèm query, mã HTTP, thời gian). Che các khóa `password`, `token`, `cookie`, `authorization`…; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
 | Kiểm tra tình trạng | Controller công khai | `GET /api/health` kiểm tra ứng dụng và kết nối PostgreSQL | NFR-09-03 |
 
 ## 6. Frontend: module giao diện theo nghiệp vụ
@@ -276,7 +276,7 @@ apps/web/src/
 │   └── templates/
 ├── styles/                     # Nền giao diện: màu, kiểu chữ, khoảng cách
 ├── lib/
-│   ├── api/                    # HttpClient, ApiError; serverHttp (http.server.ts), browserHttp (http.client.ts);
+│   ├── api/                    # HttpClient, phần lõi createHttpClient (http-core.ts), ApiError; serverHttp (http.server.ts), browserHttp (http.client.ts);
 │   │                           #   upstream.server.ts dùng chung với tầng chuyển tiếp (ADR-0003, ADR-0004).
 │   │                           #   Không chứa hàm của nghiệp vụ; mỗi module gọi API qua features/<module>/api/ (mục 6.3)
 │   ├── query/                  # QueryClient, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
@@ -529,6 +529,7 @@ Dữ liệu theo người dùng không được cache ở máy chủ: `QueryClie
 ### 6.6. Đăng nhập và phân quyền trên giao diện
 
 - `proxy.ts` (Next.js 16 đổi tên từ `middleware.ts`) chỉ kiểm tra có cookie phiên hay không; không có thì chuyển về `/login` kèm đường dẫn để quay lại. `proxy.ts` không chuyển tiếp `/api` (việc của Route Handler `app/api/[...path]` — ADR-0004).
+- `proxy.ts` gắn đường dẫn và query của trang đang mở vào header `x-pathname` của request (#19), vì Server Component không tự đọc được URL của mình. Khi API trả 401 lúc render, `serverHttp` dùng header này để chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site).
 - Layout khu vực độc giả và nhân viên gọi `GET /api/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
 - Sau khi đăng nhập, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff`. Nhân viên mở `/` cũng được chuyển tới `/staff`.
 - Ẩn nút và menu theo vai trò chỉ để giao diện gọn; quyền thật sự do API kiểm tra (nguyên tắc P1).
@@ -698,7 +699,7 @@ Outbox lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo l
 | Migration | TypeORM CLI, chạy bằng tài khoản migrator như một bước triển khai | ADR-0002 |
 | Khởi tạo quản trị viên đầu tiên | Lệnh NestJS không mở cổng (`createApplicationContext`), dùng lại `AuthService` và `mail`; chỉ gửi liên kết qua email, không in ra màn hình | FR-01-14, BR-01-13 |
 | Cấu hình | Mỗi ứng dụng đọc biến môi trường; tệp cấu hình trên VPS ngoài repo | NFR-06-06 |
-| Nhật ký | Ứng dụng ghi JSON ra stdout; trình quản lý tiến trình thu và xoay vòng; giữ 30 ngày | NFR-09-01, NFR-09-06 |
+| Nhật ký | Ứng dụng ghi JSON ra stdout (dòng mức `error`, `fatal` ra stderr); trình quản lý tiến trình thu cả hai và xoay vòng; giữ 30 ngày | NFR-09-01, NFR-09-06 |
 | Theo dõi | Dịch vụ bên ngoài gọi `/api/health`; cảnh báo khi ngừng phản hồi quá 5 phút | NFR-09-04, NFR-09-05 |
 | Sao lưu | `pg_dump` hằng ngày ngoài giờ mở cửa, cùng thư mục ảnh tải lên; mã hóa; đẩy sang kho tách biệt; giữ 30 ngày; diễn tập khôi phục | NFR-11 |
 
@@ -825,7 +826,7 @@ Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách 
 | Sơ đồ dữ liệu chi tiết, naming strategy của TypeORM theo #29, kiểu khóa chính, cách tìm kiếm không dấu | #14 — đã xong: [database.md](database.md) |
 | Định dạng lỗi, mã trạng thái, phân trang, idempotency, phiên bản trong API | #15 — đã xong: [api-conventions.md](api-conventions.md) |
 | Xử lý lỗi theo tầng ở giao diện: bộ gọi HTTP và tầng chuyển tiếp, SDK, TanStack Query, hiển thị lỗi ([Quy ước API](api-conventions.md) mục 11) | #44 (#46 → #49) |
-| Nhật ký ứng dụng dạng JSON, có mã định danh request và người dùng, không ghi thông tin bí mật (mục 5.4; NFR-09-01, NFR-09-02) | Chưa có issue |
+| Nhật ký ứng dụng dạng JSON, có mã định danh request và người dùng, không ghi thông tin bí mật (mục 5.4; NFR-09-01, NFR-09-02) | Đã làm cùng #46 (không có issue riêng); gán `accountId` vào nhật ký khi làm xác thực ở Sprint 1 |
 | Hiện thực monorepo, công cụ, CI, luật kiểm tra import | #16 — đã xong |
 | Docker Compose cho môi trường phát triển | #17 |
 | Trình quản lý tiến trình, số VPS, script cài đặt và triển khai | #18 |
