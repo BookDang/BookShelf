@@ -6,7 +6,7 @@ ADR (Architecture Decision Record) ghi lại một quyết định kỹ thuật 
 
 | Số | Tiêu đề | Trạng thái | Ngày | Issue |
 |---|---|---|---|---|
-| [0001](0001-tech-stack.md) | Bộ công nghệ cho MVP | Đã chấp nhận; định tuyến reverse proxy thay bởi [0004](0004-nextjs-gateway.md) | 28/11/2026 | #11 |
+| [0001](0001-tech-stack.md) | Bộ công nghệ cho MVP | Bị thay thế một phần bởi [0004](0004-nextjs-gateway.md): định tuyến reverse proxy | 28/11/2026 | #11 |
 | [0002](0002-orm.md) | ORM và công cụ migration | Đã chấp nhận | 28/11/2026 | #12 |
 | [0003](0003-tanstack-query.md) | Dùng TanStack Query và mô hình xử lý lỗi theo tầng ở giao diện | Đã chấp nhận | 29/11/2026 | #45 |
 | [0004](0004-nextjs-gateway.md) | Next.js là cổng duy nhất, chuyển tiếp mỏng `/api` tới NestJS | Đã chấp nhận | 29/11/2026 | #45 |
@@ -21,10 +21,10 @@ ADR (Architecture Decision Record) ghi lại một quyết định kỹ thuật 
 
 - Tên tệp: `NNNN-<mô-tả-ngắn>.md`, đánh số tăng dần, không dùng lại số.
 - Mỗi ADR đi qua PR như mọi thay đổi khác (xem [CONTRIBUTING.md](../../../CONTRIBUTING.md)).
-- ADR đã chấp nhận không sửa nội dung quyết định. Khi quyết định thay đổi, viết ADR mới và chuyển ADR cũ sang trạng thái "Bị thay thế bởi ADR-NNNN".
+- ADR đã chấp nhận không sửa nội dung quyết định. Khi quyết định thay đổi, viết ADR mới và chuyển ADR cũ sang trạng thái "Bị thay thế bởi ADR-NNNN". Nếu ADR mới chỉ thay một phần, dùng "Bị thay thế một phần bởi ADR-NNNN: <phần bị thay>"; phần còn lại của ADR cũ vẫn áp dụng.
 - Cập nhật bảng danh sách ở trên khi thêm hoặc đổi trạng thái ADR.
 
-**Trạng thái:** Đề xuất · Đã chấp nhận · Bị thay thế bởi ADR-NNNN · Không còn áp dụng
+**Trạng thái:** Đề xuất · Đã chấp nhận · Bị thay thế một phần bởi ADR-NNNN · Bị thay thế bởi ADR-NNNN · Không còn áp dụng
 
 ## Mẫu
 

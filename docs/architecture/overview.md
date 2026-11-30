@@ -190,8 +190,8 @@ Module nghiệp vụ được chia theo epic trong [User Stories](../requirement
 | `loan-policies` | EP-01 (US-01-10) | Chính sách mượn trả và các lần thay đổi | FR-09 | Chính sách mượn trả, các lần thay đổi chính sách |
 | `catalog` | EP-02 Quản lý danh mục sách | Đầu sách, tác giả, thể loại, nhà xuất bản, trạng thái lưu hành | FR-02 | Đầu sách, tác giả, thể loại, nhà xuất bản |
 | `inventory` | EP-03 Quản lý kho sách | Bản sách, vị trí, chuyển trạng thái bản sách (BR mục 2.3), lịch sử trạng thái | FR-03 | Bản sách, vị trí, lịch sử trạng thái |
-| `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả | FR-04 (trừ FR-04-10) | Hồ sơ độc giả |
-| `loans` | EP-05 Quản lý mượn sách, EP-06 Quản lý trả sách | Kiểm tra điều kiện mượn; phiếu mượn, lượt mượn, trả sách, quá hạn, hủy phiếu, chuyển phiếu | FR-04-10, FR-05, FR-06 | Phiếu mượn, lượt mượn |
+| `members` | EP-04 Quản lý độc giả | Hồ sơ độc giả, trạng thái thành viên, liên kết với tài khoản độc giả | FR-04-01 → FR-04-07 | Hồ sơ độc giả |
+| `loans` | EP-05 Quản lý mượn sách, EP-06 Quản lý trả sách | Sách đang mượn và lịch sử mượn trả của độc giả; kiểm tra điều kiện mượn; phiếu mượn, lượt mượn, trả sách, quá hạn, hủy phiếu, chuyển phiếu | FR-04-08 → FR-04-10, FR-05, FR-06 | Phiếu mượn, lượt mượn |
 | `search` | EP-07 Tra cứu sách | Tra cứu sách (**chỉ đọc**) | FR-07 | — |
 | `reports` | EP-08 Báo cáo và thống kê | Báo cáo, thống kê (**chỉ đọc**) | FR-08 | — |
 
@@ -228,8 +228,9 @@ Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều p
 4. **Không có phụ thuộc vòng.** Phụ thuộc chỉ đi theo chiều mũi tên trong sơ đồ.
 5. Module chỉ export Service; không export Repository (ADR-0002).
 6. **Liên kết tài khoản và hồ sơ độc giả** (BR-01-09) lưu ở hồ sơ độc giả, dưới dạng khóa ngoại tới tài khoản, thuộc `members`. `auth` không biết gì về hồ sơ độc giả: khi tạo hồ sơ có tài khoản, `MembersService` gọi `AuthService` để tạo tài khoản rồi lưu liên kết. API dành cho độc giả (sách đang mượn, lịch sử, hồ sơ của mình) tra hồ sơ từ tài khoản đang đăng nhập qua `MembersService.findByAccountId(...)`. Nhờ vậy phụ thuộc chỉ đi một chiều `members → auth`, không thành vòng.
-7. **Đường dẫn `/api/me`** thuộc module sở hữu tài nguyên: `GET /api/me`, `PATCH /api/me` (tài khoản đang đăng nhập) thuộc `auth`; `/api/me/member` thuộc `members`; `/api/me/loans` thuộc `loans`. Không tạo module riêng cho `/api/me`.
+7. **Đường dẫn `/api/me`** thuộc module sở hữu tài nguyên: `GET /api/me` (tài khoản đang đăng nhập, chỉ đọc — nhân viên không tự sửa thông tin tài khoản, US-01-09) thuộc `auth`; `/api/me/member` thuộc `members`; `/api/me/loans` thuộc `loans`. Không tạo module riêng cho `/api/me`.
 8. **Kiểm tra điều kiện mượn (FR-04-10)** do `loans` chủ trì. Service dùng trạng thái thành viên từ `members`, giới hạn hiện hành từ `loan-policies` và các lượt mượn đang hiệu lực của chính module. API kiểm tra trước trả kết quả, lý do và số bản còn được mượn cho màn hình độc giả của thủ thư và quầy mượn. Khi xác nhận phiếu, cùng quy tắc được chạy lại trên dữ liệu hiện tại trong giao dịch sau khi khóa hồ sơ độc giả, có tính cả số bản trong phiếu mới.
+9. **Sách đang mượn và lịch sử mượn trả của một độc giả (FR-04-08, FR-04-09)** do `loans` trả về, kể cả khi hiển thị trong hồ sơ độc giả của thủ thư. `members` không đọc dữ liệu phiếu mượn, để phụ thuộc chỉ đi chiều `loans → members`.
 
 ### 5.4. Thành phần dùng chung (`common`)
 
@@ -238,12 +239,12 @@ Mọi module đều dùng `common`; không vẽ để sơ đồ gọn. Chiều p
 | Xác thực | Guard toàn cục | Tra phiên đăng nhập cho **mọi** route; route công khai gắn `@Public()` (đăng nhập, kích hoạt, khôi phục mật khẩu, kiểm tra tình trạng) | P5, NFR-05-07, GEN-04 |
 | Phân quyền | Guard + decorator `@Roles(...)` | Kiểm tra vai trò ở Controller; quyền theo chủ sở hữu (độc giả chỉ xem dữ liệu của mình) kiểm tra ở Service | BR-01-03, BR-04-07, GEN-05 |
 | Kiểm tra đầu vào | Pipe toàn cục | Kiểm tra bằng schema Zod từ `packages/shared` | P6, GEN-01 → GEN-03 |
-| Xử lý lỗi | Exception Filter toàn cục | Chuyển mọi lỗi sang định dạng chung; lỗi `23505` (trùng), `40P01` (deadlock) của PostgreSQL thành thông báo nghiệp vụ; không lộ thông tin kỹ thuật | NFR-07-03; định dạng chi tiết trong #15 |
+| Xử lý lỗi | Exception Filter toàn cục | Chuyển mọi lỗi sang định dạng chung; lỗi `23505` (trùng), `40P01` (deadlock) của PostgreSQL thành thông báo nghiệp vụ; không lộ thông tin kỹ thuật | NFR-07-03; định dạng chi tiết ở [quy ước API](api-conventions.md) mục 5, 6 |
 | Nhật ký kiểm toán | Service gọi tường minh | `AuditService.record(manager, { actor, action, entity, before, after })` trong cùng giao dịch với thao tác. Không dùng subscriber vì subscriber không biết người thực hiện | P4, NFR-05-08 |
 | Chống gửi trùng | Service dùng chung `IdempotencyService` | Controller của thao tác mượn, trả, hủy, chuyển phiếu nhận header `Idempotency-Key` và chuyển cho Service nghiệp vụ. Service gọi `IdempotencyService` **bên trong cùng giao dịch** với thao tác: key đã xử lý thì trả lại kết quả cũ; chưa xử lý thì thực hiện thao tác và lưu kết quả cùng lúc với dữ liệu nghiệp vụ. Không làm ở Interceptor vì Interceptor nằm ngoài giao dịch, không bảo đảm thao tác và kết quả được lưu cùng nhau | NFR-04-02, P4 |
 | Chống ghi đè | Cột phiên bản TypeORM | `@VersionColumn` cho đối tượng sửa qua form; request cập nhật gửi kèm phiên bản đang xem | GEN-06 |
 | Ngày giờ | Hàm thuần trong `packages/shared`, được Service gọi | Lưu `timestamptz` (UTC). Service của API tính ngày nghiệp vụ (hạn trả, số ngày quá hạn, báo cáo theo ngày) theo `Asia/Ho_Chi_Minh` và trả kết quả trong response; web không tự tính lại | NFR-10-04, BR-05-07, BR-06-05, P1 |
-| Nhật ký ứng dụng | Logger | JSON, có mã định danh request; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
+| Nhật ký ứng dụng | Logger | `AppLogger` (`ConsoleLogger` của Nest ở chế độ JSON): mỗi dòng một đối tượng JSON gồm thời điểm, mức độ, nội dung, `requestId` và `accountId` (khi đã đăng nhập — guard xác thực gán từ Sprint 1). Middleware `requestContextMiddleware` cấp mã request (giữ `X-Request-Id` dạng UUID từ tầng chuyển tiếp của Next.js), trả lại trong header và ghi một dòng cho mỗi request (phương thức, đường dẫn không kèm query, mã HTTP, thời gian). Che các khóa `password`, `token`, `cookie`, `authorization`…; không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-01, NFR-09-02 |
 | Kiểm tra tình trạng | Controller công khai | `GET /api/health` kiểm tra ứng dụng và kết nối PostgreSQL | NFR-09-03 |
 
 ## 6. Frontend: module giao diện theo nghiệp vụ
@@ -275,7 +276,7 @@ apps/web/src/
 │   └── templates/
 ├── styles/                     # Nền giao diện: màu, kiểu chữ, khoảng cách
 ├── lib/
-│   ├── api/                    # HttpClient, ApiError; serverHttp (http.server.ts), browserHttp (http.client.ts);
+│   ├── api/                    # HttpClient, phần lõi createHttpClient (http-core.ts), ApiError; serverHttp (http.server.ts), browserHttp (http.client.ts);
 │   │                           #   upstream.server.ts dùng chung với tầng chuyển tiếp (ADR-0003, ADR-0004).
 │   │                           #   Không chứa hàm của nghiệp vụ; mỗi module gọi API qua features/<module>/api/ (mục 6.3)
 │   ├── query/                  # QueryClient, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
@@ -292,15 +293,16 @@ Mỗi module giao diện tương ứng một module API và chỉ gọi module A
 |---|---|---|---|---|---|
 | `auth` | Đăng nhập, kích hoạt tài khoản, khôi phục mật khẩu | `/login`, `/activate`, `/reset-password` | Mọi người dùng | `auth` | US-01-01, US-01-04, US-01-11 |
 | | Đổi mật khẩu | `/me/password`, `/staff/password` | Mọi người dùng đã đăng nhập | `auth` | US-01-03 |
-| | Thông tin cá nhân của nhân viên | `/staff/profile` | Thủ thư, quản trị viên | `auth` | US-01-09 |
+| | Thông tin cá nhân của nhân viên (chỉ xem) | `/staff/profile` | Thủ thư, quản trị viên | `auth` | US-01-09 |
 | | Tài khoản nhân viên: tạo, sửa, khóa, đổi vai trò | `/staff/accounts` | Quản trị viên | `auth` | US-01-05 → US-01-08 |
 | `catalog` | Đầu sách: danh sách, chi tiết, thêm, sửa, ngừng và khôi phục lưu hành | `/staff/titles`, `/staff/titles/[id]` | Thủ thư | `catalog` | US-02-01 → US-02-04, US-02-08 |
 | | Tác giả, thể loại, nhà xuất bản | `/staff/authors`, `/staff/categories`, `/staff/publishers` | Thủ thư | `catalog` | US-02-05 → US-02-07 |
 | `inventory` | Bản sách: nhập, danh sách lọc theo vị trí và trạng thái, chi tiết và lịch sử, đổi trạng thái | `/staff/copies`, `/staff/copies/[id]` | Thủ thư | `inventory` | US-03-01 → US-03-05 |
 | | Vị trí lưu trữ | `/staff/locations` | Thủ thư | `inventory` | US-03-02 |
-| `members` | Độc giả: danh sách, tìm kiếm, đăng ký, chi tiết, cập nhật, trạng thái | `/staff/members`, `/staff/members/new`, `/staff/members/[id]` | Thủ thư | `members` | US-04-01 → US-04-05 |
+| `members` | Độc giả: danh sách, tìm kiếm, đăng ký, chi tiết, cập nhật, trạng thái | `/staff/members`, `/staff/members/new`, `/staff/members/[id]` | Thủ thư | `members` | US-04-01 → US-04-04 |
 | | Hồ sơ của độc giả: xem; sửa số điện thoại, địa chỉ | `/me/profile` | Độc giả | `members` | US-01-09, US-04-07 |
 | `loans` | Quầy mượn: lập phiếu | `/staff/circulation/checkout` | Thủ thư | `loans` | US-05-01 → US-05-03 |
+| | Sách đang mượn và lịch sử mượn trả trong hồ sơ độc giả (quy tắc 9 mục 5.3) | `/staff/members/[id]` | Thủ thư | `loans` | US-04-05 |
 | | Kiểm tra điều kiện mượn trong hồ sơ độc giả và tại quầy mượn | `/staff/members/[id]`, `/staff/circulation/checkout` | Thủ thư | `loans` | US-04-06, US-05-02 |
 | | Quầy trả: trả, trả hư hỏng, ghi nhận mất | `/staff/circulation/return` | Thủ thư | `loans` | US-06-01 → US-06-05 |
 | | Phiếu mượn: danh sách, chi tiết, hủy, chuyển phiếu; sách đang quá hạn | `/staff/loans`, `/staff/loans/[id]`, `/staff/overdue` | Thủ thư | `loans` | US-05-04, US-05-06, US-05-07, US-06-06 |
@@ -317,6 +319,7 @@ Ba story không có màn hình riêng: US-01-02 (đăng xuất) là nút trên l
 1. Mỗi module chỉ gọi module API tương ứng.
 2. Module không import component của module khác; thành phần dùng ở nhiều nơi đặt trong `components/` theo đúng cấp Atomic Design (mục 6.4).
 3. Màn hình cần dữ liệu của nhiều nghiệp vụ (ví dụ quầy mượn cần độc giả và bản sách) thuộc module chủ trì và gọi API của module đó; API tổng hợp dữ liệu.
+4. Một trang (`page.tsx`) được ghép màn hình của nhiều module, mỗi màn hình chỉ gọi API của module mình. Ví dụ `/staff/members/[id]` ghép màn hình hồ sơ của `members` với màn hình điều kiện mượn và lịch sử mượn trả của `loans` (bảng trên, mục 5.3 quy tắc 8, 9).
 
 ### 6.3. Bên trong một module giao diện: tách logic và giao diện
 
@@ -382,9 +385,12 @@ export function useCheckout(member: MemberEligibilityView) {
     setItems(update);
   }
 
-  const scan = useMutation({                       // API trả 200 { eligible, reasons }: "không đạt" là dữ liệu
+  const scan = useMutation({                       // API trả 200 { eligible, reasons, copy }: "không đạt" là dữ liệu
     mutationFn: (code: string) => loansApi.checkCopy(member.id, code),
-    onSuccess: (result) => { if (result.eligible) changeCart((xs) => [...xs, result.item]); },
+    onSuccess: (result) => {
+      const copy = result.copy;                    // có khi eligible là true (quy ước API mục 4)
+      if (result.eligible && copy) changeCart((xs) => [...xs, { copyId: copy.id, copyCode: copy.copyCode }]);
+    },
   });
   const confirm = useMutation({                    // lệnh ghi: không tự thử lại
     mutationFn: () => {
@@ -401,7 +407,7 @@ export function useCheckout(member: MemberEligibilityView) {
       }
     },
   });
-  function removeItem(copyId: string) {
+  function removeItem(copyId: number) {
     changeCart((xs) => xs.filter((i) => i.copyId !== copyId));
   }
   return {
@@ -413,7 +419,7 @@ export function useCheckout(member: MemberEligibilityView) {
 }
 
 // components/CheckoutCart.tsx — GIAO DIỆN: chỉ props và callback
-export function CheckoutCart({ items, onRemove }: { items: CheckoutItemView[]; onRemove: (copyId: string) => void }) {
+export function CheckoutCart({ items, onRemove }: { items: CheckoutItemView[]; onRemove: (copyId: number) => void }) {
   return <DataTable rows={items} columns={cartColumns} onRowAction={onRemove} />;
 }
 
@@ -523,6 +529,7 @@ Dữ liệu theo người dùng không được cache ở máy chủ: `QueryClie
 ### 6.6. Đăng nhập và phân quyền trên giao diện
 
 - `proxy.ts` (Next.js 16 đổi tên từ `middleware.ts`) chỉ kiểm tra có cookie phiên hay không; không có thì chuyển về `/login` kèm đường dẫn để quay lại. `proxy.ts` không chuyển tiếp `/api` (việc của Route Handler `app/api/[...path]` — ADR-0004).
+- `proxy.ts` gắn đường dẫn và query của trang đang mở vào header `x-pathname` của request (#19), vì Server Component không tự đọc được URL của mình. Khi API trả 401 lúc render, `serverHttp` dùng header này để chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site).
 - Layout khu vực độc giả và nhân viên gọi `GET /api/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
 - Sau khi đăng nhập, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff`. Nhân viên mở `/` cũng được chuyển tới `/staff`.
 - Ẩn nút và menu theo vai trò chỉ để giao diện gọn; quyền thật sự do API kiểm tra (nguyên tắc P1).
@@ -679,7 +686,7 @@ Chạy trong tiến trình NestJS bằng `@nestjs/schedule`.
 
 | Tác vụ | Lịch | Cách làm | Yêu cầu |
 |---|---|---|---|
-| Gửi email (Transactional Outbox) | Mỗi 30 giây | Thao tác nghiệp vụ ghi email vào bảng outbox **trong cùng giao dịch**, không gửi trực tiếp. Tác vụ lấy email chưa gửi, gửi qua SMTP; lỗi thì thử lại tối đa 3 lần trong 30 phút rồi đánh dấu thất bại và ghi log | NFR-04-05, CON-03 |
+| Gửi email (Transactional Outbox) | Mỗi 30 giây | Thao tác nghiệp vụ ghi email vào bảng outbox **trong cùng giao dịch**, không gửi trực tiếp. Tác vụ lấy email chưa gửi, gửi qua SMTP; lỗi thì thử lại 3 lần trong vòng 30 phút (mức tối thiểu của NFR-04-05), lần thử lại thứ 3 vẫn lỗi thì đánh dấu thất bại và ghi log | NFR-04-05, CON-03 |
 | Đối soát số lượng | 02:00 hằng ngày (UTC+7) | So khớp số bản sách `Đang mượn` với số lượt mượn đang hiệu lực; lệch thì ghi log cảnh báo | NFR-10-03 |
 | Dọn dữ liệu tạm | 03:00 hằng ngày (UTC+7) | Xóa phiên đăng nhập đã hết hạn; token kích hoạt và khôi phục đã dùng hoặc đã hết hạn; idempotency key cũ hơn 24 giờ; email trong outbox đã gửi xong quá 30 ngày. Không xóa dữ liệu nghiệp vụ hay nhật ký kiểm toán | NFR-05-04, NFR-05-05, NFR-10-02 |
 
@@ -692,7 +699,7 @@ Outbox lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo l
 | Migration | TypeORM CLI, chạy bằng tài khoản migrator như một bước triển khai | ADR-0002 |
 | Khởi tạo quản trị viên đầu tiên | Lệnh NestJS không mở cổng (`createApplicationContext`), dùng lại `AuthService` và `mail`; chỉ gửi liên kết qua email, không in ra màn hình | FR-01-14, BR-01-13 |
 | Cấu hình | Mỗi ứng dụng đọc biến môi trường; tệp cấu hình trên VPS ngoài repo | NFR-06-06 |
-| Nhật ký | Ứng dụng ghi JSON ra stdout; trình quản lý tiến trình thu và xoay vòng; giữ 30 ngày | NFR-09-01, NFR-09-06 |
+| Nhật ký | Ứng dụng ghi JSON ra stdout (dòng mức `error`, `fatal` ra stderr); trình quản lý tiến trình thu cả hai và xoay vòng; giữ 30 ngày | NFR-09-01, NFR-09-06 |
 | Theo dõi | Dịch vụ bên ngoài gọi `/api/health`; cảnh báo khi ngừng phản hồi quá 5 phút | NFR-09-04, NFR-09-05 |
 | Sao lưu | `pg_dump` hằng ngày ngoài giờ mở cửa, cùng thư mục ảnh tải lên; mã hóa; đẩy sang kho tách biệt; giữ 30 ngày; diễn tập khôi phục | NFR-11 |
 
@@ -767,7 +774,7 @@ flowchart LR
 
 | # | Quyết định | Nguồn |
 |---|---|---|
-| D1 | Bộ công nghệ: TypeScript, Next.js 16, NestJS 12, PostgreSQL 18, nginx, pnpm; Docker chỉ khi phát triển; email qua SMTP | ADR-0001 |
+| D1 | Bộ công nghệ: TypeScript 6.0 (phiên bản chốt trong #16), Next.js 16, NestJS 12, PostgreSQL 18, nginx, pnpm; Docker chỉ khi phát triển; email qua SMTP | ADR-0001 |
 | D2 | ORM: TypeORM 1.x; migration chạy bằng CLI; không dùng `synchronize` | ADR-0002 |
 | D3 | Monolith mô-đun, client–server, một máy chủ | Mục 1 |
 | D4 | Backend: module theo nghiệp vụ, phân lớp Controller → Service → Repository/Entity | Mục 5 |
@@ -815,11 +822,12 @@ Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách 
 
 | Nội dung | Issue |
 |---|---|
-| Quy ước đặt tên (thư mục, tệp, class, component, biến, giá trị trạng thái, đường dẫn API, trường JSON, bảng, cột, biến môi trường) và quy ước viết mã | #29 |
-| Sơ đồ dữ liệu chi tiết, naming strategy của TypeORM theo #29, kiểu khóa chính, cách tìm kiếm không dấu | #14 |
-| Định dạng lỗi, mã trạng thái, phân trang, idempotency, phiên bản trong API | #15 |
-| Xử lý lỗi theo tầng ở giao diện: bộ gọi HTTP và tầng chuyển tiếp, SDK, TanStack Query, hiển thị lỗi ([Quy ước API](api-conventions.md) mục 12) | #44 (#46 → #49) |
-| Hiện thực monorepo, công cụ, CI, luật kiểm tra import | #16 |
+| Quy ước đặt tên (thư mục, tệp, class, component, biến, giá trị trạng thái, đường dẫn API, trường JSON, bảng, cột, biến môi trường) và quy ước viết mã | #29 — đã xong: [coding-conventions.md](../development/coding-conventions.md) |
+| Sơ đồ dữ liệu chi tiết, naming strategy của TypeORM theo #29, kiểu khóa chính, cách tìm kiếm không dấu | #14 — đã xong: [database.md](database.md) |
+| Định dạng lỗi, mã trạng thái, phân trang, idempotency, phiên bản trong API | #15 — đã xong: [api-conventions.md](api-conventions.md) |
+| Xử lý lỗi theo tầng ở giao diện: bộ gọi HTTP và tầng chuyển tiếp, SDK, TanStack Query, hiển thị lỗi ([Quy ước API](api-conventions.md) mục 11) | #44 (#46 → #49) |
+| Nhật ký ứng dụng dạng JSON, có mã định danh request và người dùng, không ghi thông tin bí mật (mục 5.4; NFR-09-01, NFR-09-02) | Đã làm cùng #46 (không có issue riêng); gán `accountId` vào nhật ký khi làm xác thực ở Sprint 1 |
+| Hiện thực monorepo, công cụ, CI, luật kiểm tra import | #16 — đã xong |
 | Docker Compose cho môi trường phát triển | #17 |
 | Trình quản lý tiến trình, số VPS, script cài đặt và triển khai | #18 |
 | Thư viện component giao diện (làm nền cho atoms), thư viện form, style nền, công cụ thư viện mẫu (ví dụ Storybook), danh sách component đầu tiên theo từng cấp Atomic Design | #19 |

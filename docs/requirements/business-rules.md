@@ -188,7 +188,7 @@ Mọi chuyển đổi không có trong bảng đều bị từ chối.
 | BR-06-08 | Bản sách được trả trong tình trạng không thể sử dụng phải được chuyển sang trạng thái Hư hỏng. |
 | BR-06-09 | Bản sách được xác nhận bị mất phải chuyển sang trạng thái Mất và không được tính vào số lượng sách sẵn có. |
 | BR-06-10 | Phiếu mượn chỉ được hoàn tất khi tất cả lượt mượn trong phiếu đã được trả, đã được ghi nhận mất hoặc đã được chuyển (BR-05-19). |
-| BR-06-11 | Giao dịch trả sách phải ghi nhận thủ thư, bản sách, ngày trả và tình trạng sách khi trả (Sử dụng được hoặc Hư hỏng, kèm mô tả tùy chọn). |
+| BR-06-11 | Giao dịch trả sách phải ghi nhận thủ thư, bản sách, ngày trả và tình trạng sách khi trả (Sử dụng được hoặc Hư hỏng). Mô tả không bắt buộc khi sử dụng được và bắt buộc khi hư hỏng. |
 | BR-06-12 | Trong MVP, hệ thống chỉ ghi nhận trạng thái mất hoặc hư hỏng và mô tả. Việc bồi thường được xử lý ngoài hệ thống (BP-08, BP-09). |
 | BR-06-13 | Ngày trả là thời điểm hệ thống xác nhận trả sách. Thủ thư không được nhập hoặc sửa ngày trả. |
 | BR-06-14 | Lượt mượn đã ghi nhận mất được coi là đã xử lý: không còn tính vào giới hạn mượn (BR-05-05) và không còn được coi là đang quá hạn (BR-05-06). |

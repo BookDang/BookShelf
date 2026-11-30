@@ -119,7 +119,7 @@ Bắt buộc ở mọi tầng; mỗi quy tắc có kiểm thử ở issue hiện
 | **Không lộ dữ liệu giữa người dùng** | Máy chủ tạo `QueryClient` mới cho mỗi request, không có `QueryClient` dùng chung ở cấp module | NFR-05-07 |
 | | Gọi API với `cache: "no-store"`; không dùng cache dữ liệu của Next.js cho dữ liệu theo người dùng | overview mục 6.5 |
 | | Xóa toàn bộ cache khi đăng xuất hoặc gặp 401 (máy ở quầy thư viện dùng chung) | |
-| | Không lưu cache xuống `localStorage` hay bộ nhớ trình duyệt khác | NFR-05-11 |
+| | Không lưu cache xuống `localStorage` hay bộ nhớ trình duyệt khác | NFR-05-07 |
 | | Trang cần đăng nhập trả `Cache-Control: no-store` | |
 | **Bộ gọi HTTP phía máy chủ** | Chỉ gọi tới `API_INTERNAL_URL` cố định; `path` phải bắt đầu bằng `/api/`, không nhận địa chỉ đầy đủ (chặn SSRF) | |
 | | Chỉ chuyển tiếp cookie phiên đăng nhập, không chuyển tiếp toàn bộ header `Cookie` | |

@@ -15,13 +15,18 @@ export const ERROR_CODE = {
   TOO_MANY_LOGIN_ATTEMPTS: "TOO_MANY_LOGIN_ATTEMPTS",
   REQUEST_REJECTED: "REQUEST_REJECTED",
   INTERNAL_ERROR: "INTERNAL_ERROR",
+  // Answered by the Next.js gateway when NestJS cannot be reached or is too slow (ADR-0004)
+  UPSTREAM_UNAVAILABLE: "UPSTREAM_UNAVAILABLE",
+  UPSTREAM_TIMEOUT: "UPSTREAM_TIMEOUT",
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
 
-// Created by the web HTTP client only; the API never returns them (section 11)
+// Created by the web HTTP clients only; the API never returns them (section 11.2)
 export const CLIENT_ERROR_CODE = {
   UNEXPECTED_RESPONSE: "UNEXPECTED_RESPONSE",
   NETWORK_ERROR: "NETWORK_ERROR",
+  TIMEOUT: "TIMEOUT",
+  REQUEST_CANCELLED: "REQUEST_CANCELLED",
 } as const;
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODE)[keyof typeof CLIENT_ERROR_CODE];
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 // A class that carries a Zod schema, so the global ZodValidationPipe knows how
 // to check a @Body(), @Query() or @Param() typed with it:
 //
-//   class CreateLoanBody extends createSchemaClass(createLoanSchema) {}
+//   class CreateLoanBody extends createSchemaClass(createLoanInputSchema) {}
 //   create(@Body() body: CreateLoanBody) {...}
 //
 // The handler receives the parsed data (trimmed, defaults applied, unknown

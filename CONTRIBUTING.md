@@ -16,6 +16,10 @@ Quy ước đặt tên và viết mã (tên tệp, biến, class, API, bảng, c
 
 Issue công việc lớn được chia thành các sub-issue nhỏ gọn để dễ quản lý và chia việc. Issue công việc nhỏ có thể không có sub-issue.
 
+**Nhãn:** issue sprint có nhãn `sprint`. Issue công việc và sub-issue có nhãn của sprint (ví dụ `sprint-0`) và nhãn loại (`type:task`; lỗi dùng `bug`).
+
+Trong các ví dụ của tài liệu này, #3 (Sprint 0), #11 (ADR-0001) và #16 (monorepo, CI) là issue thật. Các số còn lại (#30 "Đăng nhập" và các sub-issue #31 → #34, #45, #50, #52, #60, #70) chỉ để minh họa, không trỏ tới issue hoặc PR thật cùng số.
+
 ### 1.2. Luồng chuẩn
 
 ```
@@ -171,7 +175,7 @@ a1b2c3d feat(auth)(#30): add staff login and logout
 d4e5f6a docs(architecture)(#11): add ADR-0001 tech stack
 ```
 
-Định dạng `(#<số-issue>)` sau phạm vi là quy ước riêng của dự án, không thuộc chuẩn Conventional Commits. Khi cấu hình công cụ kiểm tra commit (ví dụ commitlint trong #16), cần khai báo lại mẫu tiêu đề cho commit trên `develop` và `main`.
+Định dạng `(#<số-issue>)` sau phạm vi là quy ước riêng của dự án, không thuộc chuẩn Conventional Commits. Dự án chưa dùng công cụ kiểm tra commit (#16 không cài commitlint); nếu thêm về sau, cần khai báo lại mẫu tiêu đề cho commit trên `develop` và `main`.
 
 ### 5.4. Nguyên tắc chung
 
