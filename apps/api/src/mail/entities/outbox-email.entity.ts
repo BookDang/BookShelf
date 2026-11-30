@@ -50,7 +50,7 @@ export class OutboxEmail {
   @Column({ type: "varchar", length: 20, default: OUTBOX_EMAIL_STATUS.PENDING })
   status: OutboxEmailStatus;
 
-  // Up to 3 attempts within 30 minutes (NFR-04-05)
+  // Sends so far: the first one plus 3 retries within 30 minutes (NFR-04-05)
   @Column({ type: "smallint", default: 0 })
   attemptCount: number;
 

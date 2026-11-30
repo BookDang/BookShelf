@@ -16,7 +16,7 @@ Tài liệu này chi tiết hóa mô hình khái niệm ở mục 7.1 của over
 | DB4 | **Email** lưu chữ thường, có `CHECK (email = lower(email))`; ứng dụng chuẩn hóa trước khi lưu và khi so khớp | FR mục 4.2: email không phân biệt chữ hoa, chữ thường; ràng buộc duy nhất thường là đủ |
 | DB5 | **Không xóa vật lý** dữ liệu có lịch sử (tài khoản, hồ sơ độc giả, đầu sách, bản sách, phiếu mượn, lượt mượn, các bảng lịch sử, nhật ký kiểm toán); loại bỏ bằng trạng thái. Khóa ngoại mặc định `ON DELETE RESTRICT` | NFR-10-02. Khóa ngoại chặn luôn việc xóa đối tượng đã có dữ liệu tham chiếu (BR-02-07, BR-02-09) |
 | DB6 | **Cột `version`** (`integer`, TypeORM `@VersionColumn`) cho các bảng được người dùng sửa qua biểu mẫu. Request cập nhật gửi kèm `version`; lệch thì từ chối | GEN-06 |
-| DB7 | **Cột `created_at`, `updated_at`** (`timestamptz NOT NULL DEFAULT now()`) cho bảng có dữ liệu thay đổi được; bảng chỉ ghi thêm (lịch sử, nhật ký) chỉ có cột thời điểm của sự kiện | Truy vết |
+| DB7 | **Cột `created_at`, `updated_at`** (`timestamptz NOT NULL DEFAULT now()`) cho bảng có dữ liệu được sửa qua nghiệp vụ; mục 4 ghi ở dòng "Cột chung" của từng bảng. Không có `updated_at`: bảng chỉ ghi thêm (lịch sử, nhật ký) và bảng mà mỗi thay đổi đã có cột thời điểm riêng (`sessions.last_activity_at`, `auth_tokens.used_at`/`revoked_at`, `outbox_emails.sent_at`, `loan_items.returned_at`/`lost_at`). `loan_policies` chỉ có `updated_at`: bảng một dòng do migration tạo sẵn (mục 4.17) | Truy vết |
 | DB8 | **Khóa ngoại theo vai trò:** khi cột trỏ tới bảng khác với vai trò cụ thể, tên cột là `<vai-trò>_<bảng-số-ít>_id`, ví dụ `changed_by_account_id`, `cancelled_by_account_id`. Khóa ngoại thông thường giữ dạng `<bảng-số-ít>_id` (quy ước mục 7) | Một bảng có thể có nhiều khóa ngoại tới `accounts` (người lập, người hủy) |
 | DB9 | **Tên ràng buộc và index** theo quy ước mục 7 (`pk_`, `fk_`, `uq_`, `idx_`, `ck_`). Naming strategy của TypeORM (`snake-naming.strategy.ts`) tự đặt tên cột, khóa chính, khóa ngoại, ràng buộc duy nhất và index thường. **Phải khai báo tay:** tên bảng trong `@Entity("…")`; tên cột của bảng nối trong `@JoinTable({ joinColumn, inverseJoinColumn })`; tên `CHECK` (`@Check("ck_…", …)`). Thiếu thì naming strategy báo lỗi. **Index duy nhất** (kể cả partial) luôn đặt tên tay `@Index("uq_…", …)`; naming strategy không phân biệt được index duy nhất nên sẽ đặt `idx_…`, người review kiểm tra | Tên do TypeORM tự sinh là mã băm khó đọc; tên bảng số nhiều và tên cột bảng nối dạng `<bảng-số-ít>_id` không suy ra tự động được |
 | DB10 | **Ràng buộc chéo bảng** không biểu diễn được bằng ràng buộc của PostgreSQL (email không trùng giữa tài khoản và hồ sơ độc giả — BR-04-11; luôn còn một quản trị viên hoạt động — BR-01-12) được kiểm tra ở Service trong giao dịch, có khóa: `pg_advisory_xact_lock(hashtext(email))` trước khi kiểm tra email; khóa các tài khoản quản trị viên hoạt động trước khi khóa hoặc đổi vai trò | Tránh hai thao tác đồng thời cùng vượt qua kiểm tra |
@@ -323,7 +323,7 @@ Tài khoản app chỉ có quyền `SELECT`, `INSERT` trên bảng này (mục 6
 | `subject` | `varchar(255)` | NN | |
 | `body` | `text` | | Nội dung email, có thể chứa liên kết kích hoạt hoặc khôi phục |
 | `status` | `varchar(20)` | NN, mặc định `PENDING`, `ck_outbox_emails_status`: `PENDING`, `SENT`, `FAILED` | |
-| `attempt_count` | `smallint` | NN, mặc định 0 | Tối đa 3 lần trong 30 phút (NFR-04-05) |
+| `attempt_count` | `smallint` | NN, mặc định 0 | Số lần đã gửi: lần đầu và 3 lần thử lại trong vòng 30 phút (NFR-04-05) |
 | `next_attempt_at` | `timestamptz` | NN, mặc định `now()` | |
 | `last_error` | `varchar(1000)` | | |
 | `created_at` | `timestamptz` | NN | |
@@ -511,7 +511,7 @@ Lượt mượn không có cột chung riêng: thời điểm tạo là `loans.b
 | `response_body` | `jsonb` | NN | |
 | `created_at` | `timestamptz` | NN, `idx_idempotency_keys_created_at` | Xóa sau 24 giờ (overview mục 11) |
 
-**Ràng buộc:** `uq_idempotency_keys_account_id_request_key`. Định dạng khóa và cách trả lại kết quả cũ chốt trong #15.
+**Ràng buộc:** `uq_idempotency_keys_account_id_request_key`. Định dạng khóa và cách trả lại kết quả cũ: [quy ước API](api-conventions.md) mục 8.
 
 ### 4.17. `loan_policies`, `loan_policy_changes` (Sprint 7)
 
