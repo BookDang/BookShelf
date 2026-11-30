@@ -8,6 +8,7 @@ export * from "./common/health.types.js";
 export * from "./common/pagination.constants.js";
 export * from "./common/pagination.schema.js";
 export * from "./common/problem.schema.js";
+export * from "./common/request-id.js";
 export * from "./loans/loan.constants.js";
 export * from "./loans/loan.schema.js";
 export * from "./mail/outbox-email.constants.js";
