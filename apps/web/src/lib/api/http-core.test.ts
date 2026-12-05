@@ -93,6 +93,7 @@ describe("createHttpClient", () => {
       message: "Dữ liệu không hợp lệ",
       fieldErrors: errors,
       requestId: REQUEST_ID,
+      path: "/api/members",
     });
   });
 
@@ -109,6 +110,7 @@ describe("createHttpClient", () => {
         kind: "invalid_response",
         status: null,
         code: "UNEXPECTED_RESPONSE",
+        path: "/api/members/1",
       });
     });
   });
@@ -117,13 +119,23 @@ describe("createHttpClient", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { client } = clientReturning(new Response("<html>Bad Gateway</html>", { status: 502 }));
     const error = await failure(client.request({ path: "/api/members", schema: memberSchema }));
-    expect(error).toMatchObject({ kind: "http", status: 502, code: "UNEXPECTED_RESPONSE" });
+    expect(error).toMatchObject({
+      kind: "http",
+      status: 502,
+      code: "UNEXPECTED_RESPONSE",
+      path: "/api/members",
+    });
   });
 
   it("reports a network failure as kind network", async () => {
     const { client } = clientReturning(new TypeError("fetch failed"));
     const error = await failure(client.request({ path: "/api/members", schema: memberSchema }));
-    expect(error).toMatchObject({ kind: "network", status: null, code: "NETWORK_ERROR" });
+    expect(error).toMatchObject({
+      kind: "network",
+      status: null,
+      code: "NETWORK_ERROR",
+      path: "/api/members",
+    });
     expect(error.cause).toBeInstanceOf(TypeError);
   });
 
@@ -134,7 +146,12 @@ describe("createHttpClient", () => {
       timeoutMs: 10,
     });
     const error = await failure(client.request({ path: "/api/members", schema: memberSchema }));
-    expect(error).toMatchObject({ kind: "timeout", status: null, code: "TIMEOUT" });
+    expect(error).toMatchObject({
+      kind: "timeout",
+      status: null,
+      code: "TIMEOUT",
+      path: "/api/members",
+    });
   });
 
   it("reports a call cancelled by the caller as kind cancelled", async () => {
@@ -147,7 +164,12 @@ describe("createHttpClient", () => {
     });
     controller.abort();
     const error = await failure(pending);
-    expect(error).toMatchObject({ kind: "cancelled", status: null, code: "REQUEST_CANCELLED" });
+    expect(error).toMatchObject({
+      kind: "cancelled",
+      status: null,
+      code: "REQUEST_CANCELLED",
+      path: "/api/members",
+    });
   });
 
   it("throws a 401 without redirecting when no handler is given (browser)", async () => {

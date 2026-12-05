@@ -13,6 +13,8 @@ type ApiErrorInit = {
   message: string;
   fieldErrors?: FieldError[];
   requestId?: string | null;
+  // The API path that was called, e.g. /api/loans/12; null when unknown
+  path?: string | null;
   // The original error, for logs only; never shown to the user (NFR-07-03)
   cause?: unknown;
 };
@@ -25,6 +27,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly fieldErrors: FieldError[];
   readonly requestId: string | null;
+  readonly path: string | null;
 
   constructor(init: ApiErrorInit) {
     super(init.message, { cause: init.cause });
@@ -34,7 +37,23 @@ export class ApiError extends Error {
     this.code = init.code;
     this.fieldErrors = init.fieldErrors ?? [];
     this.requestId = init.requestId ?? null;
+    this.path = init.path ?? null;
   }
+}
+
+// Endpoints whose 401 is an answer for the screen (wrong password, expired
+// activation link), not a lost session (api-conventions.md section 11.4)
+const AUTH_PATH_PREFIX = "/api/auth/";
+
+// A 401 outside /api/auth/*: the session is gone, so the user must sign in
+// again. serverHttp redirects while rendering; in the browser TanStack Query
+// clears the cache and redirects (ADR-0003 section 5).
+export function isSessionExpired(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    !(error.path ?? "").startsWith(AUTH_PATH_PREFIX)
+  );
 }
 
 // TypeScript cannot type what a call throws, so callers narrow at the catch:

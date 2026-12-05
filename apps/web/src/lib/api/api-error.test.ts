@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { CLIENT_ERROR_CODE, ERROR_CODE, LOAN_ERROR_CODE } from "@bookshelf/shared";
 
-import { ApiError, isApiErrorCode } from "./api-error";
+import { ApiError, isApiErrorCode, isSessionExpired } from "./api-error";
 
 function httpError(code: string, status = 422): ApiError {
   return new ApiError({ kind: "http", status, code, message: "Không mượn được" });
@@ -56,5 +56,36 @@ describe("isApiErrorCode", () => {
 
   it("rejects every error when the list is empty", () => {
     expect(isApiErrorCode(httpError(ERROR_CODE.NOT_FOUND, 404), [])).toBe(false);
+  });
+});
+
+describe("isSessionExpired", () => {
+  function unauthenticated(path: string | null): ApiError {
+    return new ApiError({
+      kind: "http",
+      status: 401,
+      code: ERROR_CODE.UNAUTHENTICATED,
+      message: "Vui lòng đăng nhập",
+      path,
+    });
+  }
+
+  it("is true for a 401 outside /api/auth/*", () => {
+    expect(isSessionExpired(unauthenticated("/api/me"))).toBe(true);
+    expect(isSessionExpired(unauthenticated("/api/loans/12"))).toBe(true);
+  });
+
+  it("treats a 401 with an unknown path as a lost session", () => {
+    expect(isSessionExpired(unauthenticated(null))).toBe(true);
+  });
+
+  it("is false for a 401 from /api/auth/*: the screen shows it", () => {
+    expect(isSessionExpired(unauthenticated("/api/auth/login"))).toBe(false);
+    expect(isSessionExpired(unauthenticated("/api/auth/activate"))).toBe(false);
+  });
+
+  it("is false for other statuses and for errors that are not ApiError", () => {
+    expect(isSessionExpired(httpError(ERROR_CODE.FORBIDDEN, 403))).toBe(false);
+    expect(isSessionExpired(Object.assign(new Error("x"), { status: 401 }))).toBe(false);
   });
 });

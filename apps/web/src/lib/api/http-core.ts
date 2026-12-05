@@ -7,7 +7,7 @@ import {
   REQUEST_ID_HEADER,
 } from "@bookshelf/shared";
 
-import { ApiError } from "./api-error";
+import { ApiError, isSessionExpired } from "./api-error";
 
 // The core shared by both HTTP clients (ADR-0003 section 3, which calls this
 // file http-client.ts): a call returns data that matched the endpoint schema,
@@ -62,18 +62,14 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       assertApiPath(request.path);
       const timeout = AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS);
       const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
-      const aborted = () => abortError(request.signal, timeout);
+      const aborted = () => abortError(request.path, request.signal, timeout);
 
       const response = await send(request, options, signal, aborted);
       const requestId = response.headers.get(REQUEST_ID_HEADER);
 
       if (!response.ok) {
-        const error = await toHttpError(response, requestId, aborted);
-        if (
-          error.status === 401 &&
-          options.onUnauthenticated &&
-          !request.path.startsWith("/api/auth/")
-        ) {
+        const error = await toHttpError(request.path, response, requestId, aborted);
+        if (options.onUnauthenticated && isSessionExpired(error)) {
           await options.onUnauthenticated(error);
         }
         throw error;
@@ -91,6 +87,7 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
           code: CLIENT_ERROR_CODE.UNEXPECTED_RESPONSE,
           message: MESSAGES.unexpected,
           requestId,
+          path: request.path,
           cause: parsed.error,
         });
       }
@@ -136,6 +133,7 @@ async function send<T>(
         kind: "network",
         code: CLIENT_ERROR_CODE.NETWORK_ERROR,
         message: MESSAGES.network,
+        path: request.path,
         cause,
       })
     );
@@ -144,6 +142,7 @@ async function send<T>(
 
 // A cancel by the caller wins over the timeout: TanStack Query ignores it
 function abortError(
+  path: string,
   callerSignal: AbortSignal | undefined,
   timeout: AbortSignal,
 ): ApiError | undefined {
@@ -152,6 +151,7 @@ function abortError(
       kind: "cancelled",
       code: CLIENT_ERROR_CODE.REQUEST_CANCELLED,
       message: MESSAGES.cancelled,
+      path,
       cause: callerSignal.reason,
     });
   }
@@ -160,6 +160,7 @@ function abortError(
       kind: "timeout",
       code: CLIENT_ERROR_CODE.TIMEOUT,
       message: MESSAGES.timeout,
+      path,
       cause: timeout.reason,
     });
   }
@@ -167,6 +168,7 @@ function abortError(
 }
 
 async function toHttpError(
+  path: string,
   response: Response,
   requestId: string | null,
   aborted: () => ApiError | undefined,
@@ -182,6 +184,7 @@ async function toHttpError(
         message: detail,
         fieldErrors: errors,
         requestId,
+        path,
       });
     }
   }
@@ -194,6 +197,7 @@ async function toHttpError(
     code: CLIENT_ERROR_CODE.UNEXPECTED_RESPONSE,
     message: MESSAGES.unexpected,
     requestId,
+    path,
   });
 }
 
