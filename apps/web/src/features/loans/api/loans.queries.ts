@@ -1,3 +1,5 @@
+import { queryOptions } from "@tanstack/react-query";
+
 import type { LoansApi } from "./loans.api";
 
 // The only place where query keys of the loans module are declared, so a
@@ -8,12 +10,12 @@ export const loanKeys = {
 };
 
 // Query definitions shared by the server and the browser. They take the SDK
-// built with serverHttp or browserHttp. #48 wraps them in queryOptions() once
-// TanStack Query is installed.
+// built with serverHttp or browserHttp, and pass the query's signal down so
+// TanStack Query can cancel a call nobody waits for.
 export const loanQueries = {
-  eligibility: (api: LoansApi, memberId: number) => ({
-    queryKey: loanKeys.eligibility(memberId),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.checkLoanEligibility(memberId, { signal }),
-  }),
+  eligibility: (api: LoansApi, memberId: number) =>
+    queryOptions({
+      queryKey: loanKeys.eligibility(memberId),
+      queryFn: ({ signal }) => api.checkLoanEligibility(memberId, { signal }),
+    }),
 };
