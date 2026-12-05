@@ -1,7 +1,7 @@
 # Cài đặt môi trường phát triển
 
 - **Mục tiêu:** người chưa từng chạy dự án dựng được toàn bộ hệ thống trên máy cá nhân trong vòng 30 phút (NFR-06-05).
-- **Liên quan:** [ADR-0001](../architecture/adr/0001-tech-stack.md) (Docker chỉ dùng khi phát triển), [ADR-0004](../architecture/adr/0004-nextjs-gateway.md) (Next.js là cổng duy nhất tới API), [overview](../architecture/overview.md) mục 13, [database.md](../architecture/database.md) mục 6 (tài khoản cơ sở dữ liệu).
+- **Liên quan:** [ADR-0001](../architecture/adr/0001-tech-stack.md) (Docker chỉ dùng khi phát triển), [ADR-0004](../architecture/adr/0004-nextjs-gateway.md) (Next.js là cổng duy nhất tới API), [ADR-0006](../architecture/adr/0006-dev-secret-management.md) (quản lý secret bằng OpenBao), [overview](../architecture/overview.md) mục 10 và 13, [database.md](../architecture/database.md) mục 6 (tài khoản cơ sở dữ liệu).
 
 Docker Compose có hai cách chạy:
 
@@ -27,10 +27,9 @@ Các cổng trên máy phải còn trống: 5432 (PostgreSQL), 1025 và 8025 (Ma
 git clone https://github.com/BookDang/BookShelf.git
 cd BookShelf
 
-# 1. OpenBao, PostgreSQL và Mailpit. secrets-init đưa mật khẩu vào OpenBao rồi
-#    đọc ra .secrets/database/ cho PostgreSQL (mục 4). Lần đầu, container
-#    PostgreSQL tạo hai tài khoản và cơ sở dữ liệu bằng
-#    infra/database/create-database.sql (dùng chung với CI và VPS)
+# 1. OpenBao, PostgreSQL và Mailpit. PostgreSQL nhận mật khẩu từ OpenBao
+#    (mục 5). Lần đầu, container PostgreSQL tạo hai tài khoản và cơ sở dữ liệu
+#    bằng infra/database/create-database.sql (dùng chung với CI và VPS)
 docker compose up -d
 
 # 2. Biến môi trường của api: tệp mẫu đã khớp mật khẩu mặc định của Docker
@@ -50,7 +49,7 @@ pnpm dev
 
 - http://localhost:3000/api/health trả `{"status":"OK","database":"OK"}`: trình duyệt → tầng chuyển tiếp `/api` của Next.js → NestJS → PostgreSQL (NFR-09-03).
 - http://localhost:8025: hộp thư Mailpit, nơi hiện mọi email api gửi đi. Không email nào ra khỏi máy.
-- http://localhost:8200: giao diện OpenBao, đăng nhập bằng token `dev-root`. Mật khẩu cơ sở dữ liệu nằm ở `secret/bookshelf/database`.
+- http://localhost:8200: giao diện OpenBao. Chọn phương thức đăng nhập bằng tên người dùng (auth `userpass`), đăng nhập `admin` / `admin` (đổi bằng `OPENBAO_ADMIN_PASSWORD`); mật khẩu cơ sở dữ liệu nằm trong `secret/` → `bookshelf/`.
 - `pnpm test`: kiểm thử của cả ba gói; kiểm thử tích hợp (`*.integration.spec.ts`) chạy được vì PostgreSQL đang chạy. Các lệnh kiểm thử khác: [Kế hoạch kiểm thử](../testing/test-plan.md) mục 7.
 
 ## 3. Cách chạy đầy đủ
@@ -60,6 +59,7 @@ docker compose --profile full up -d --build
 ```
 
 - Build một image chung (`infra/docker/app.Dockerfile`) cho ba service: `migrate` chạy migration rồi thoát, `api`, `web`.
+- `migrate` và `api` nhận mật khẩu từ OpenBao qua Agent riêng (`agent-migrate`, `agent-api`), không qua biến môi trường (mục 5).
 - Mở http://localhost:8080 (nginx). Kiểm tra http://localhost:8080/api/health.
 - `api` và `web` không mở cổng ra máy: chỉ đi qua nginx, giống VPS (ADR-0004).
 - Không chạy cùng lúc với `pnpm dev`.
@@ -75,21 +75,42 @@ docker compose --profile full up -d --build
 | Chạy kiểm thử đầu-cuối | Cài trình duyệt một lần: `pnpm --filter @bookshelf/e2e exec playwright install chromium`; rồi `pnpm build` và `pnpm test:e2e` (tự chạy api và web đã build; nếu `pnpm dev` đang chạy, Playwright dùng luôn web và api đó) |
 | Xem thư viện component (Storybook) | `pnpm --filter @bookshelf/web storybook`, mở http://localhost:6006 |
 | Dừng, giữ dữ liệu | `docker compose down` |
-| Xóa sạch cơ sở dữ liệu và tạo lại từ đầu | `docker compose down -v`, rồi `docker compose up -d` và chạy lại migration |
-| Đổi mật khẩu cơ sở dữ liệu ở máy mình | Sao chép `.env.example` ở thư mục gốc thành `.env`, sửa, sửa `apps/api/.env` cho khớp, rồi xóa sạch và tạo lại như dòng trên |
-| Đọc secret trong OpenBao | `docker compose exec openbao bao kv get -address=http://127.0.0.1:8200 -mount=secret bookshelf/database` |
+| Xóa sạch cơ sở dữ liệu và kho secret, tạo lại từ đầu | `docker compose down -v`, rồi `docker compose up -d` và chạy lại migration |
+| Đổi mật khẩu cơ sở dữ liệu ở máy mình | Sao chép `.env.example` ở thư mục gốc thành `.env`, sửa, sửa `apps/api/.env` cho khớp, rồi xóa sạch và tạo lại như dòng trên (OpenBao chỉ nhận mật khẩu lần đầu, mục 5) |
 
 Mật khẩu trong `compose.yaml`, `.env.example` và `apps/api/.env.example` là mật khẩu dùng thử của máy phát triển, không dùng ở môi trường nào khác (NFR-05-12).
 
-**Mật khẩu đi qua OpenBao thế nào.** Service `postgres` không nhận mật khẩu qua biến môi trường mà qua Compose secret `database`:
+## 5. Secret và OpenBao
 
-1. `openbao` chạy ở dev mode: dữ liệu chỉ nằm trong bộ nhớ, mất khi container dừng.
-2. Mỗi lần `docker compose up`, `secrets-init` đóng hai vai. Vai quản trị viên: ghi mật khẩu từ `.env` (hoặc giá trị mặc định) vào `secret/bookshelf/database`. Vai bước triển khai: đọc lại từng mật khẩu ra một tệp trong `.secrets/database/` (có trong `.gitignore`), rồi thoát.
-3. `postgres` thấy thư mục đó ở `/run/secrets/database/`. Image đọc mật khẩu superuser qua `POSTGRES_PASSWORD_FILE`; `infra/docker/postgres-init.sh` đọc mật khẩu của hai tài khoản.
+Docker Compose giả lập một hệ thống quản lý secret như môi trường thật ([ADR-0006](../architecture/adr/0006-dev-secret-management.md)). Không container nào nhận mật khẩu qua biến môi trường; mỗi dịch vụ chỉ đọc được secret của mình.
 
-API và migration vẫn lấy mật khẩu từ biến môi trường (`apps/api/.env`, `DATABASE_URL` trong `compose.yaml`), chưa đọc từ OpenBao.
+**Mỗi lần `docker compose up`:**
 
-## 5. Xử lý sự cố
+1. `openbao-keygen` tạo khóa unseal trong `.secrets/openbao/` nếu chưa có.
+2. `openbao` khởi động ở server mode, dữ liệu trong volume `openbao-data`, tự unseal bằng khóa trên. Lần đầu (volume rỗng), nó tự khởi tạo theo `infra/docker/openbao/config.hcl`: bật KV, auth, tạo policy, role và tài khoản `admin`; root token dùng xong bị thu hồi, không ai giữ.
+3. `openbao-admin` đóng vai quản trị viên: đăng nhập `admin`, ghi mật khẩu từ `.env` (hoặc mặc định) vào `secret/bookshelf/postgres`, `migrator`, `app` **nếu chưa có**, rồi cấp cho mỗi dịch vụ một secret ID dùng một lần trong `.secrets/approle/`.
+4. Mỗi Agent (`agent-postgres`; thêm `agent-migrate`, `agent-api` với profile `full`) đăng nhập bằng AppRole của dịch vụ mình, ghi tệp mật khẩu vào `.secrets/<dịch vụ>/`, rồi thoát.
+5. Dịch vụ thấy đúng thư mục của mình ở `/run/secrets/<dịch vụ>/` (Compose `secrets:`).
+
+| Danh tính | Đọc được |
+|---|---|
+| `admin` (userpass) | Ghi, đọc mọi secret trong `secret/bookshelf/`; cấp secret ID cho ba role dưới. Không sửa policy, auth, audit |
+| `bookshelf-postgres` (AppRole) | `postgres`, `migrator`, `app` (container PostgreSQL tạo hai tài khoản) |
+| `bookshelf-migrate` (AppRole) | `migrator` |
+| `bookshelf-api` (AppRole) | `app` |
+
+`pnpm dev` không dùng OpenBao: api vẫn đọc `apps/api/.env`.
+
+| Việc | Lệnh |
+|---|---|
+| Đọc một secret bằng tài khoản `admin` | `docker compose exec openbao sh -c 'export BAO_ADDR=http://127.0.0.1:8200; BAO_TOKEN=$(bao login -method=userpass -token-only -no-store username=admin password=admin) bao kv get -mount=secret bookshelf/app'` |
+| Xem audit log | `docker compose exec openbao tail -f /openbao/logs/audit.log` (giá trị bí mật được băm HMAC) |
+| Xem trạng thái kho | `docker compose exec openbao bao status -address=http://127.0.0.1:8200` |
+| Áp dụng thay đổi trong `config.hcl` (policy, role) | Phần `initialize` chỉ chạy một lần: `docker compose down -v` rồi `docker compose up -d` |
+
+`.secrets/` có trong `.gitignore` và `.dockerignore`. Giữ `.secrets/openbao/unseal.key` cùng volume `openbao-data`: mất khóa thì kho không mở được.
+
+## 6. Xử lý sự cố
 
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
@@ -97,5 +118,8 @@ API và migration vẫn lấy mật khẩu từ biến môi trường (`apps/api
 | Migration báo `password authentication failed` | Volume cũ tạo bằng mật khẩu khác | `docker compose down -v` rồi tạo lại |
 | `/api/health` trả 502 `UPSTREAM_UNAVAILABLE` | api chưa chạy hoặc lỗi khi khởi động | Xem log của `pnpm dev` (hoặc `docker compose logs api`) |
 | `pnpm install` cảnh báo `Unsupported engine` | Node.js không phải bản 26 | `nvm use 26` |
-| `postgres` không khởi động vì `secrets-init` lỗi | OpenBao chưa sẵn sàng, hoặc không ghi được vào `.secrets/database` | Xem `docker compose logs secrets-init`; xóa thư mục `.secrets` rồi `docker compose up -d` |
+| `openbao` không lên healthy, log báo lỗi unseal hoặc giải mã | Volume `openbao-data` tạo bằng khóa khác với `.secrets/openbao/unseal.key` (đã xóa `.secrets` mà giữ volume) | `docker compose down -v`, xóa thư mục `.secrets`, rồi `docker compose up -d` |
+| `openbao` thoát ngay lần đầu, log có `failed to initialize` | Lỗi trong khối `initialize` của `config.hcl` | Sửa `config.hcl`, `docker compose down -v`, rồi `docker compose up -d` |
+| `postgres`, `migrate` hoặc `api` không khởi động vì `openbao-admin` hay `agent-*` lỗi | OpenBao chưa sẵn sàng, sai mật khẩu `admin`, hoặc secret ID đã dùng/hết hạn | Xem `docker compose logs openbao-admin agent-postgres`; chạy lại `docker compose up -d` để cấp secret ID mới |
+| Đổi mật khẩu trong `.env` nhưng không có tác dụng | OpenBao và PostgreSQL chỉ nhận mật khẩu lần đầu | `docker compose down -v` rồi `docker compose up -d` |
 | Script `.sh` báo lỗi `\r` trong container | Git trên Windows đổi xuống dòng sang CRLF | Repo ép LF qua `.gitattributes`; clone lại, hoặc `git add --renormalize .` |
