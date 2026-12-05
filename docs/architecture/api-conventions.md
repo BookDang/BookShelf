@@ -225,7 +225,7 @@ Tầng chuyển tiếp `app/api/[...path]` **không phải** bộ gọi HTTP và
 | Quá thời gian chờ | `timeout` | `null` | `TIMEOUT` |
 | Request bị hủy (đổi trang, đổi bộ lọc, TanStack Query hủy) | `cancelled` | `null` | `REQUEST_CANCELLED` |
 
-`ApiError` giữ thêm `fieldErrors` (từ `errors`), `requestId` (từ header `X-Request-Id`) và `cause` (lỗi gốc, chỉ để ghi log). Khi phản hồi lỗi là problem+json (từ NestJS hoặc tầng chuyển tiếp), `message` là `detail` tiếng Việt trong đó. Mọi trường hợp còn lại, tức các mã chỉ do giao diện tạo ở bảng trên, `message` là mô tả kỹ thuật bằng tiếng Anh, chỉ để ghi log: tầng bộ gọi không viết câu cho người dùng (ADR-0003 mục 2), tầng UI chọn câu theo `code` (mục 11.5). 204 không đọc nội dung. Kết quả "không đạt" (200, `eligible: false`) khớp schema nên là dữ liệu, không phải lỗi (mục 4).
+`ApiError` giữ thêm `fieldErrors` (từ `errors`), `requestId` (từ header `X-Request-Id`), `path` (đường dẫn API đã gọi, để nhận ra 401 của `/api/auth/*` ở mục 11.4 và để ghi log) và `cause` (lỗi gốc, chỉ để ghi log). Khi phản hồi lỗi là problem+json (từ NestJS hoặc tầng chuyển tiếp), `message` là `detail` tiếng Việt trong đó. Mọi trường hợp còn lại, tức các mã chỉ do giao diện tạo ở bảng trên, `message` là mô tả kỹ thuật bằng tiếng Anh, chỉ để ghi log: tầng bộ gọi không viết câu cho người dùng (ADR-0003 mục 2), tầng UI chọn câu theo `code` (mục 11.5). 204 không đọc nội dung. Kết quả "không đạt" (200, `eligible: false`) khớp schema nên là dữ liệu, không phải lỗi (mục 4).
 
 `UNEXPECTED_RESPONSE`, `NETWORK_ERROR`, `TIMEOUT`, `REQUEST_CANCELLED` chỉ do giao diện tạo, API không bao giờ trả.
 
@@ -239,11 +239,37 @@ Tầng chuyển tiếp `app/api/[...path]` **không phải** bộ gọi HTTP và
 
 Ở máy chủ không thử lại.
 
+**Hiện thực** (`apps/web/src/lib/query/`):
+
+- `retry.ts`: `isRetryableError`, `shouldRetryQuery` (tối đa `MAX_QUERY_RETRIES` = 2), `queryRetryDelay` (1 giây, 2 giây). Lỗi không phải `ApiError` (lỗi lập trình) không được thử lại.
+- `query-client.ts`:
+  - `createBrowserQueryClient({ onSessionExpired })`: `QueryClient` duy nhất của tab trình duyệt; truy vấn dùng quy tắc thử lại ở trên, `staleTime` 30 giây; lệnh ghi `retry: false`; xử lý 401 ở mục 11.4.
+  - `createServerQueryClient()`: tạo mới cho mỗi request ở Server Component, không thử lại.
+  - Khai báo kiểu lỗi mặc định của TanStack Query là `ApiError`.
+- `QueryProvider.tsx`: tạo `QueryClient` của trình duyệt một lần (`useState`), bọc ứng dụng trong `app/layout.tsx`; khi mất phiên thì tải lại trang tại `/login?next=…` (`buildSignInPath`), nên không còn dữ liệu của phiên cũ trong bộ nhớ.
+- Lệnh ghi có `Idempotency-Key`: hook của màn hình tạo khóa khi người dùng bấm xác nhận, giữ nguyên khi người dùng bấm gửi lại sau lỗi `network`, `timeout`, 5xx, và chỉ bỏ khóa khi có kết quả (overview mục 6.3). Hiện thực cùng các thao tác mượn, trả, hủy, chuyển phiếu (Sprint 4, mục 12).
+
+**Đọc dữ liệu ban đầu ở Server Component** (ADR-0003 mục 3.1):
+
+```tsx
+// app/staff/members/[id]/page.tsx
+const queryClient = createServerQueryClient();
+const loansApi = createLoansApi(serverHttp);
+await queryClient.prefetchQuery(loanQueries.eligibility(loansApi, memberId)); // lỗi không ném, không vào HTML
+return (
+  <HydrationBoundary state={dehydrate(queryClient)}>
+    <MemberEligibilityPanel memberId={memberId} /> {/* useQuery(loanQueries.eligibility(createLoansApi(browserHttp), memberId)) */}
+  </HydrationBoundary>
+);
+```
+
+`prefetchQuery` không ném lỗi và truy vấn lỗi không được dehydrate (ADR-0003 mục 7), nên trình duyệt tự gọi lại và hiển thị lỗi theo mục 11.5. Dữ liệu quyết định trang dùng `fetchQuery` (ném `ApiError`) để gọi `notFound()` hoặc để `serverHttp` chuyển trang khi gặp 401.
+
 ### 11.4. Xử lý chung
 
 | Lỗi | Ai xử lý | Cách |
 |---|---|---|
-| 401 ở trình duyệt (trừ `/api/auth/*`) | TanStack Query (`QueryCache`, `MutationCache` `onError`) | Xóa cache, chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site) |
+| 401 ở trình duyệt (trừ `/api/auth/*`) | TanStack Query (`QueryCache`, `MutationCache` `onError`, dùng `isSessionExpired` trong `lib/api`) | Xóa cache, chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site); nhiều request cùng gặp 401 chỉ chuyển trang một lần |
 | 401 khi render ở máy chủ | `serverHttp` | `redirect()` tới `/login?next=…` |
 | 401 từ `/api/auth/*` | Màn hình đó | Hiển thị lỗi, không chuyển trang |
 | 404 khi render ở máy chủ | Server Component (`fetchQuery`) | `notFound()` |
@@ -265,7 +291,7 @@ Tầng nằm giữa API Client Layer và TanStack Query (ADR-0003 mục 2, 3). M
 | Tệp | Chứa | Ví dụ |
 |---|---|---|
 | `<module>.api.ts` | `create<Module>Api(http: HttpClient)` trả về các hàm theo endpoint. Mỗi hàm gọi `http.request` với `path`, schema của endpoint trong `packages/shared`, `signal` (và `idempotencyKey` khi có, mục 8) | `createLoansApi(http).checkLoanEligibility(memberId, { signal })` |
-| `<module>.queries.ts` | Khóa truy vấn (`<module>Keys`), nơi duy nhất khai báo khóa của module; định nghĩa truy vấn nhận SDK đã tạo (`<module>Queries`) và chuyển `signal` của TanStack Query xuống SDK | `loanKeys.eligibility(12)` → `["loans", "eligibility", 12]`; `loanQueries.eligibility(api, 12)` |
+| `<module>.queries.ts` | Khóa truy vấn (`<module>Keys`), nơi duy nhất khai báo khóa của module; định nghĩa truy vấn bằng `queryOptions()`, nhận SDK đã tạo (`<module>Queries`) và chuyển `signal` của TanStack Query xuống SDK | `loanKeys.eligibility(12)` → `["loans", "eligibility", 12]`; `loanQueries.eligibility(api, 12)` |
 
 `index.ts` của module export SDK, khóa và định nghĩa truy vấn cho Server Component và hook dùng.
 
@@ -305,7 +331,7 @@ try {
 | Bộ gọi HTTP dùng chung của giao diện, phiên bản đầu (đã được thay bởi dòng dưới) | `apps/web/src/lib/api/` | #15 |
 | `serverHttp`, `browserHttp`, `ApiError` có `kind`, timeout, hủy, `X-Request-Id`; `upstream.server.ts` và tầng chuyển tiếp `app/api/[...path]` (mục 11.1, 11.2, ADR-0004); NestJS gắn `X-Request-Id` cho mọi phản hồi và chỉ tin `X-Forwarded-For` từ loopback | `apps/web/src/lib/api/`, `apps/web/src/app/api/`, `apps/api/src/common/logging/`, `apps/api/src/main.ts` | #46 |
 | SDK theo module, mã lỗi nghiệp vụ có kiểu (mục 11.6): `isApiErrorCode`, luật ESLint cho `features/*/api/`, schema lý do có kiểu, module mẫu `features/loans/api/` | `apps/web/src/lib/api/`, `apps/web/src/features/<module>/api/`, `packages/shared/src/<module>/`, `eslint.config.mjs` | #47 |
-| TanStack Query: quy tắc thử lại, xử lý chung 401 (mục 11.3, 11.4) | `apps/web/src/lib/query/` | #48 |
+| TanStack Query: `QueryClient` cho trình duyệt và máy chủ, quy tắc thử lại, xử lý chung 401, `QueryProvider`, đọc trước ở Server Component rồi hydrate (mục 11.3, 11.4); `ApiError.path` và `isSessionExpired` | `apps/web/src/lib/query/`, `apps/web/src/lib/api/`, `apps/web/src/app/layout.tsx` | #48 |
 | Hiển thị lỗi (mục 11.5) | `apps/web/src/lib/`, component | #49, phối hợp #19 |
 | Xác thực, kiểm tra `Origin`, giới hạn đăng nhập sai | `auth`, `common` | Sprint 1 |
 | `Idempotency-Key` | `common` (`IdempotencyService`) | Sprint 4 |

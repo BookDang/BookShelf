@@ -279,7 +279,7 @@ apps/web/src/
 │   ├── api/                    # HttpClient, phần lõi createHttpClient (http-core.ts), ApiError; serverHttp (http.server.ts), browserHttp (http.client.ts);
 │   │                           #   upstream.server.ts dùng chung với tầng chuyển tiếp (ADR-0003, ADR-0004).
 │   │                           #   Không chứa hàm của nghiệp vụ; mỗi module gọi API qua features/<module>/api/ (mục 6.3)
-│   ├── query/                  # QueryClient, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
+│   ├── query/                  # QueryClient (trình duyệt, máy chủ), QueryProvider, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
 │   ├── auth/                   # Người dùng hiện tại, vai trò
 │   └── format/                 # Định dạng ngày giờ, số
 └── proxy.ts                    # Next.js 16 (tên cũ middleware.ts): chuyển người chưa đăng nhập về /login; không chuyển tiếp /api
