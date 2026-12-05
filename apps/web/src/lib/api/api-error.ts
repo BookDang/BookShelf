@@ -36,3 +36,15 @@ export class ApiError extends Error {
     this.requestId = init.requestId ?? null;
   }
 }
+
+// TypeScript cannot type what a call throws, so callers narrow at the catch:
+// true only for an ApiError whose code is one of `codes`, and `error.code` is
+// then typed as that union (ADR-0003 section 2). Pass the code constants from
+// @bookshelf/shared, e.g. [LOAN_ERROR_CODE.LOAN_LIMIT_EXCEEDED], so a mistyped
+// code fails type checking.
+export function isApiErrorCode<const TCode extends string>(
+  error: unknown,
+  codes: readonly TCode[],
+): error is ApiError & { readonly code: TCode } {
+  return error instanceof ApiError && (codes as readonly string[]).includes(error.code);
+}
