@@ -4,6 +4,7 @@ import { builtinModules } from "node:module";
 import { join } from "node:path";
 
 import js from "@eslint/js";
+import pluginQuery from "@tanstack/eslint-plugin-query";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import prettier from "eslint-config-prettier/flat";
@@ -231,6 +232,8 @@ export default defineConfig([
   ...nextVitals
     .filter((config) => config.rules || config.plugins)
     .map((config) => ({ ...config, files: WEB_FILES })),
+  // TanStack Query rules (ADR-0003 section 1)
+  ...pluginQuery.configs["flat/recommended"].map((config) => ({ ...config, files: WEB_FILES })),
   {
     files: WEB_FILES,
     languageOptions: { globals: globals.browser },
