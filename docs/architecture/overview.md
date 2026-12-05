@@ -680,7 +680,7 @@ sequenceDiagram
 | Header bảo mật | nginx thêm HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` | NFR-05-06 |
 | Truy vấn | Mọi SQL tùy chỉnh dùng tham số; không ghép chuỗi đầu vào | ADR-0002 |
 | Quyền cơ sở dữ liệu | Hai tài khoản migrator và app (mục 7.2) | NFR-05-08 |
-| Thông tin bí mật | Biến môi trường, tệp cấu hình trên VPS ngoài repo, quyền đọc hạn chế; repo chỉ có `.env.example`. Máy phát triển giả lập kho secret bằng OpenBao: PostgreSQL nhận mật khẩu qua Compose secret đọc từ OpenBao ([local-setup.md](../development/local-setup.md) mục 4) | NFR-05-12, NFR-06-06 |
+| Thông tin bí mật | Biến môi trường, tệp cấu hình trên VPS ngoài repo, quyền đọc hạn chế; repo chỉ có `.env.example`. Máy phát triển giả lập kho secret bằng OpenBao (ADR-0006): mỗi dịch vụ trong Docker có danh tính AppRole riêng, chỉ đọc được mật khẩu của mình, nhận qua OpenBao Agent và Compose secret, không qua biến môi trường ([local-setup.md](../development/local-setup.md) mục 5) | NFR-05-12, NFR-06-06 |
 | Nhật ký | Không ghi mật khẩu, mã phiên, mã liên kết | NFR-09-02 |
 
 ## 11. Tác vụ nền
@@ -712,7 +712,7 @@ Outbox lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo l
 
 | Môi trường | Nơi chạy | Cách chạy | Email |
 |---|---|---|---|
-| Phát triển | Máy của thành viên | Docker Compose chạy PostgreSQL 18, Mailpit và OpenBao (kho secret, PostgreSQL lấy mật khẩu từ đây); web và api chạy bằng pnpm để tự tải lại. Profile `full` chạy thêm nginx → web → api đã build trong container, bố trí như VPS, để kiểm tra toàn chuỗi | Mailpit hứng email, không gửi ra ngoài |
+| Phát triển | Máy của thành viên | Docker Compose chạy PostgreSQL 18, Mailpit và OpenBao (kho secret, ADR-0006: PostgreSQL, `migrate`, `api` trong Docker lấy mật khẩu từ đây); web và api chạy bằng pnpm để tự tải lại. Profile `full` chạy thêm nginx → web → api đã build trong container, bố trí như VPS, để kiểm tra toàn chuỗi | Mailpit hứng email, không gửi ra ngoài |
 | Kiểm thử | VPS | Cài trực tiếp như môi trường thật (ADR-0001) | Dịch vụ email thật, chỉ gửi tới địa chỉ của nhóm |
 | Thật | VPS | Cài trực tiếp: nginx, Node.js, PostgreSQL, trình quản lý tiến trình | Dịch vụ email thật |
 
@@ -733,8 +733,10 @@ flowchart LR
       db[("PostgreSQL 18")]
       mailpit["Mailpit<br/>hứng email"]
       openbao["OpenBao<br/>kho secret"]
+      agent["OpenBao Agent<br/>AppRole bookshelf-postgres"]
     end
-    openbao -- "mật khẩu<br/>(Compose secret)" --> db
+    openbao -- "mật khẩu" --> agent
+    agent -- "Compose secret" --> db
     api --> db
     api -- SMTP --> mailpit
     browser -- "xem email" --> mailpit

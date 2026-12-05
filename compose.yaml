@@ -8,14 +8,21 @@
 # them in a root .env file (see .env.example); real ones never live here.
 name: bookshelf
 
-# Database passwords for the postgres service, read from OpenBao.
-# secrets-init writes one file per password into this folder (gitignored);
-# postgres sees it as /run/secrets/database/. The source is a folder, not a
-# file: Compose would create a missing file path as an empty folder before
-# secrets-init could write it.
+# One secret per service, each a folder under .secrets/ (gitignored) that a
+# one-shot service fills before the service starts. The service sees it as
+# /run/secrets/<name>/. Folders, not files: Compose would create a missing
+# file path as an empty folder before the one-shot service could write it.
 secrets:
-  database:
-    file: ./.secrets/database
+  # Static seal key of OpenBao, created once by openbao-keygen
+  openbao_seal:
+    file: ./.secrets/openbao
+  # Database passwords, rendered from OpenBao by the agent of each service
+  postgres:
+    file: ./.secrets/postgres
+  migrate:
+    file: ./.secrets/migrate
+  api:
+    file: ./.secrets/api
 
 # One image for migrate, api and web. Only migrate builds it; the others reuse
 # it and never pull it, since it exists on this machine only.
@@ -24,64 +31,128 @@ x-app: &app
   pull_policy: never
   profiles: [full]
 
+# Shared by the three OpenBao Agent services. Each runs after openbao-admin
+# has issued its sign-in, renders its files, then exits.
+x-openbao-agent: &openbao-agent
+  image: openbao/openbao:2.7.3
+  depends_on:
+    openbao-admin:
+      condition: service_completed_successfully
+
 services:
-  # Secret store, simulated: dev mode keeps everything in memory and unseals
-  # itself, so it starts empty each time. Web UI: http://localhost:8200
-  # (sign in with the token below)
+  # Creates the static seal key on the first run only, then exits. The key
+  # stays on this machine: without it OpenBao cannot read its own data.
+  openbao-keygen:
+    image: openbao/openbao:2.7.3
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        if [ -s /out/unseal.key ]; then
+          echo "Seal key already exists"
+        else
+          umask 077
+          head -c 32 /dev/urandom > /out/unseal.key
+          echo "Created .secrets/openbao/unseal.key"
+        fi
+    volumes:
+      - ./.secrets/openbao:/out
+
+  # Secret store (ADR-0006): server mode with raft storage, unseals itself
+  # with the static key and configures itself on the first start
+  # (infra/docker/openbao/config.hcl). Web UI: http://localhost:8200, auth
+  # method userpass, user admin, password OPENBAO_ADMIN_PASSWORD.
   openbao:
     image: openbao/openbao:2.7.3
-    command:
-      - server
-      - -dev
-      - -dev-listen-address=0.0.0.0:8200
-      - -dev-root-token-id=${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+    command: ["server"]
+    environment:
+      # Read once, by self-initialization, to create the admin account
+      OPENBAO_ADMIN_PASSWORD: ${OPENBAO_ADMIN_PASSWORD:-admin}
+    secrets:
+      - openbao_seal
     ports:
       - "127.0.0.1:8200:8200"
+    volumes:
+      - ./infra/docker/openbao/config.hcl:/openbao/config/config.hcl:ro
+      - openbao-data:/openbao/file
+      # Audit log: docker compose exec openbao tail -f /openbao/logs/audit.log
+      - openbao-logs:/openbao/logs
     healthcheck:
+      # Exit code 0 only when initialized and unsealed
       test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
       interval: 2s
       timeout: 5s
-      retries: 20
+      retries: 30
+    depends_on:
+      openbao-keygen:
+        condition: service_completed_successfully
 
-  # Runs once, then exits. Stands in for two people: an administrator who
-  # stores the passwords in OpenBao, and a deploy step that reads them back
-  # into files for the containers that need them.
-  secrets-init:
+  # The administrator, simulated: signs in as admin (never a root token).
+  # Runs once per `up`, then exits.
+  # 1. Stores each password the first time only, like a person entering it
+  #    once. Values come from .env or the defaults. One path per account, so
+  #    each service can be given exactly what it needs:
+  #      secret/bookshelf/postgres   PostgreSQL superuser
+  #      secret/bookshelf/migrator   bookshelf_migrator (migrations)
+  #      secret/bookshelf/app        bookshelf_app (the API)
+  # 2. Hands each service agent its AppRole sign-in in .secrets/approle/:
+  #    the role ID and a new secret ID that works once, for 10 minutes.
+  openbao-admin:
     image: openbao/openbao:2.7.3
     entrypoint: ["/bin/sh", "-euc"]
     environment:
       BAO_ADDR: http://openbao:8200
-      BAO_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+      OPENBAO_ADMIN_PASSWORD: ${OPENBAO_ADMIN_PASSWORD:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       BOOKSHELF_MIGRATOR_PASSWORD: ${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}
       BOOKSHELF_APP_PASSWORD: ${BOOKSHELF_APP_PASSWORD:-app}
     command:
       - |
-        bao kv put -mount=secret bookshelf/database \
-          postgres_password="$$POSTGRES_PASSWORD" \
-          migrator_password="$$BOOKSHELF_MIGRATOR_PASSWORD" \
-          app_password="$$BOOKSHELF_APP_PASSWORD" > /dev/null
-        # Readable by every user: postgres reads the files as its own user,
-        # not as the openbao user that writes them
-        umask 022
-        for field in postgres_password migrator_password app_password; do
-          bao kv get -mount=secret -field="$$field" bookshelf/database > "/out/$$field"
+        BAO_TOKEN="$$(bao login -method=userpass -token-only -no-store \
+          username=admin password="$$OPENBAO_ADMIN_PASSWORD")"
+        export BAO_TOKEN
+        store() {
+          if bao kv get -mount=secret "bookshelf/$$1" > /dev/null 2>&1; then
+            echo "secret/bookshelf/$$1 already set"
+          else
+            bao kv put -mount=secret "bookshelf/$$1" password="$$2" > /dev/null
+            echo "Stored secret/bookshelf/$$1"
+          fi
+        }
+        store postgres "$$POSTGRES_PASSWORD"
+        store migrator "$$BOOKSHELF_MIGRATOR_PASSWORD"
+        store app "$$BOOKSHELF_APP_PASSWORD"
+        umask 077
+        for service in postgres migrate api; do
+          mkdir -p "/approle/$$service"
+          bao read -field=role_id "auth/approle/role/bookshelf-$$service/role-id" > "/approle/$$service/role_id"
+          bao write -f -field=secret_id "auth/approle/role/bookshelf-$$service/secret-id" > "/approle/$$service/secret_id"
         done
-        echo "Wrote secret/bookshelf/database to .secrets/database/"
+        echo "Issued AppRole secret IDs for postgres, migrate and api"
     volumes:
-      - ./.secrets/database:/out
+      - ./.secrets/approle:/approle
     depends_on:
       openbao:
         condition: service_healthy
+
+  # OpenBao Agent of the postgres service: signs in with the bookshelf-postgres
+  # role, renders the three passwords into .secrets/postgres/, then exits
+  # (infra/docker/openbao/agent/).
+  agent-postgres:
+    <<: *openbao-agent
+    command: ["agent", "-config=/agent/common.hcl", "-config=/agent/postgres.hcl"]
+    volumes:
+      - ./infra/docker/openbao/agent:/agent:ro
+      - ./.secrets/approle/postgres:/approle
+      - ./.secrets/postgres:/out
 
   postgres:
     # Same major version as the VPS (ADR-0001)
     image: postgres:18
     environment:
       # The image reads the superuser password from this file
-      POSTGRES_PASSWORD_FILE: /run/secrets/database/postgres_password
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres/postgres_password
     secrets:
-      - database
+      - postgres
     ports:
       # For `pnpm dev` and database tools on this machine only
       - "127.0.0.1:5432:5432"
@@ -97,7 +168,7 @@ services:
       timeout: 5s
       retries: 20
     depends_on:
-      secrets-init:
+      agent-postgres:
         condition: service_completed_successfully
 
   # Catches every email the API sends; nothing leaves the machine (ADR-0001)
@@ -106,6 +177,26 @@ services:
     ports:
       - "127.0.0.1:1025:1025" # SMTP
       - "127.0.0.1:8025:8025" # Web UI: http://localhost:8025
+
+  # OpenBao Agents of migrate and api: the bookshelf_migrator and
+  # bookshelf_app password, one each, into .secrets/migrate/ and .secrets/api/
+  agent-migrate:
+    <<: *openbao-agent
+    profiles: [full]
+    command: ["agent", "-config=/agent/common.hcl", "-config=/agent/migrate.hcl"]
+    volumes:
+      - ./infra/docker/openbao/agent:/agent:ro
+      - ./.secrets/approle/migrate:/approle
+      - ./.secrets/migrate:/out
+
+  agent-api:
+    <<: *openbao-agent
+    profiles: [full]
+    command: ["agent", "-config=/agent/common.hcl", "-config=/agent/api.hcl"]
+    volumes:
+      - ./infra/docker/openbao/agent:/agent:ro
+      - ./.secrets/approle/api:/approle
+      - ./.secrets/api:/out
 
   # Runs the migrations as bookshelf_migrator, then exits (ADR-0002 convention 2)
   migrate:
@@ -117,10 +208,14 @@ services:
     working_dir: /repo/apps/api
     command: ["./node_modules/.bin/typeorm", "-d", "dist/database/data-source.js", "migration:run"]
     environment:
-      # The apps still take passwords from environment variables, not from
-      # OpenBao; same .env values as secrets-init, so they match
-      DATABASE_MIGRATOR_URL: postgres://bookshelf_migrator:${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}@postgres:5432/bookshelf
+      # No password here: the app adds the one from the file (database-url.ts)
+      DATABASE_MIGRATOR_URL: postgres://bookshelf_migrator@postgres:5432/bookshelf
+      DATABASE_MIGRATOR_PASSWORD_FILE: /run/secrets/migrate/password
+    secrets:
+      - migrate
     depends_on:
+      agent-migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
 
@@ -133,8 +228,13 @@ services:
       API_PORT: 4000
       # Next.js reaches the API over the Compose network, not over loopback
       API_TRUST_PROXY: uniquelocal
-      DATABASE_URL: postgres://bookshelf_app:${BOOKSHELF_APP_PASSWORD:-app}@postgres:5432/bookshelf
+      DATABASE_URL: postgres://bookshelf_app@postgres:5432/bookshelf
+      DATABASE_PASSWORD_FILE: /run/secrets/api/password
+    secrets:
+      - api
     depends_on:
+      agent-api:
+        condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -173,3 +273,5 @@ services:
 
 volumes:
   postgres-data:
+  openbao-data:
+  openbao-logs:
