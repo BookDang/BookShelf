@@ -53,7 +53,7 @@
 | ORM và công cụ migration | #12 (ADR-0002) |
 | Kiến trúc chi tiết, cấu trúc module | #13 |
 | Thư viện giao diện | #19 |
-| Công cụ kiểm thử | #20 |
+| Công cụ kiểm thử | #20 — [Kế hoạch kiểm thử](../../testing/test-plan.md) |
 | CI và phiên bản TypeScript | #16 |
 | Nhà cung cấp email cụ thể, tên miền, cấu hình SPF/DKIM/DMARC | #21 |
 | Hệ điều hành và cấu hình VPS; trình quản lý tiến trình; quy trình triển khai | #18 |

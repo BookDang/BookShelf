@@ -93,7 +93,7 @@ Sprint 0 chạy song song với bước 1 và 2.
 | Repo, CI chạy kiểm thử tự động, migration | NFR-06-03, NFR-06-04 | ✅ Monorepo pnpm; CI chạy định dạng, lint, kiểm tra kiểu, build, migration, kiểm thử và smoke test cho mỗi PR | [#16](https://github.com/BookDang/BookShelf/issues/16) |
 | Môi trường phát triển và kiểm thử; dịch vụ email cho môi trường phát triển | NFR-06-05, NFR-06-06; CON-03 | ⬜ | [#17](https://github.com/BookDang/BookShelf/issues/17), [#18](https://github.com/BookDang/BookShelf/issues/18) |
 | Chốt dịch vụ gửi email và tên miền | CON-03; NFR-05-06 | 🟡 ADR-0001 chốt cách gửi (SMTP qua dịch vụ bên ngoài); còn chọn nhà cung cấp và tên miền | [#21](https://github.com/BookDang/BookShelf/issues/21) |
-| Kế hoạch kiểm thử | Tiêu chí nghiệm thu của User Stories; cột "Cách kiểm chứng" của NFR | ⬜ | [#20](https://github.com/BookDang/BookShelf/issues/20) |
+| Kế hoạch kiểm thử | Tiêu chí nghiệm thu của User Stories; cột "Cách kiểm chứng" của NFR | ✅ [test-plan.md](testing/test-plan.md); kiểm thử tích hợp, độ bao phủ, đầu-cuối (Playwright) chạy trong CI | [#20](https://github.com/BookDang/BookShelf/issues/20) |
 | Backlog trên GitHub: mỗi sprint một issue (nhãn `sprint`) chứa checklist story | [user-stories.md](requirements/user-stories.md) | ✅ | [#3](https://github.com/BookDang/BookShelf/issues/3) → [#10](https://github.com/BookDang/BookShelf/issues/10) |
 
 **Kết quả cuối Sprint 0:** một ứng dụng khung chạy được trên môi trường kiểm thử, CI tự động chạy kiểm thử cho mỗi thay đổi, và backlog Sprint 1 đã sẵn sàng.

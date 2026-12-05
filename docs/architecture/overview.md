@@ -440,7 +440,7 @@ export function CheckoutScreen({ member }: { member: MemberEligibilityView }) {
 }
 ```
 
-**Kiểm thử theo từng phần** (công cụ chốt trong #20):
+**Kiểm thử theo từng phần** (công cụ và các mức kiểm thử: [Kế hoạch kiểm thử](../testing/test-plan.md)):
 
 | Phần | Cách kiểm thử |
 |---|---|
@@ -802,7 +802,7 @@ Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách 
 | Một VPS là điểm lỗi đơn | Sao lưu và diễn tập khôi phục (NFR-11); mục tiêu sẵn sàng 99,5% đã tính tới một máy chủ |
 | Hai ứng dụng (web, api) tốn công thiết lập trong thời gian 1 tháng | Monorepo và `packages/shared`; dựng khung một lần trong Sprint 0 (#16, #17) |
 | Ranh giới module bị phá dần khi gấp tiến độ (gọi thẳng Repository của module khác) | Review theo quy tắc mục 5.3; về sau có thể thêm luật kiểm tra import trong ESLint (#16) |
-| Module chỉ đọc truy vấn trực tiếp bảng của module khác nên phụ thuộc cấu trúc bảng | Giới hạn trong `search`, `reports`; có kiểm thử tích hợp (#20) |
+| Module chỉ đọc truy vấn trực tiếp bảng của module khác nên phụ thuộc cấu trúc bảng | Giới hạn trong `search`, `reports`; có kiểm thử tích hợp ([Kế hoạch kiểm thử](../testing/test-plan.md) mục 3.2) |
 | Đổi sang nhiều tiến trình API về sau | Tác vụ nền đã an toàn khi chạy nhiều tiến trình (mục 11); phiên lưu trong cơ sở dữ liệu nên không gắn với một tiến trình |
 
 ## 16. Đối chiếu yêu cầu phi chức năng
@@ -834,5 +834,5 @@ Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách 
 | Docker Compose cho môi trường phát triển | #17 — đã xong: [local-setup.md](../development/local-setup.md) |
 | Trình quản lý tiến trình, số VPS, script cài đặt và triển khai | #18 |
 | Thư viện component giao diện (làm nền cho atoms), thư viện form, style nền, công cụ thư viện mẫu (ví dụ Storybook), danh sách component đầu tiên theo từng cấp Atomic Design | #19 — công cụ: [ADR-0005](adr/0005-ui-tooling.md); component đầu tiên: `apps/web/src/components/` |
-| Công cụ và cách tổ chức kiểm thử | #20 |
+| Công cụ và cách tổ chức kiểm thử | #20 — đã xong: [Kế hoạch kiểm thử](../testing/test-plan.md) |
 | Nhà cung cấp email, tên miền | #21 |
