@@ -1,0 +1,15 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-danger);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  background: var(--color-danger-surface);
+  overflow-wrap: anywhere;
+}

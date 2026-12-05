@@ -6,9 +6,9 @@ import axe from "axe-core";
 import { type ComponentType, createElement } from "react";
 import { describe, expect, it } from "vitest";
 
-// Every story of components/ goes through axe, the engine of the Storybook a11y
-// addon, so CI fails on a missing label or a wrong ARIA role (NFR-08,
-// ADR-0005 section 4). Colour contrast needs a real browser layout; the
+// Every story (components/ and features/*/components/) goes through axe, the
+// engine of the Storybook a11y addon, so CI fails on a missing label or a
+// wrong ARIA role (NFR-08, ADR-0005 section 4). Colour contrast needs a real browser layout; the
 // colours are checked by styles/tokens.test.ts instead. The stories use
 // nothing of Next.js, so the plain React renderer composes them.
 const AXE_OPTIONS: axe.RunOptions = {
