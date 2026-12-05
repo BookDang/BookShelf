@@ -1,0 +1,16 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The browser's own clear button; Escape clears the field instead */
+.field input::-webkit-search-cancel-button {
+  display: none;
+}
