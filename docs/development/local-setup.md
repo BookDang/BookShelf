@@ -69,6 +69,7 @@ docker compose --profile full up -d --build
 | Xem trạng thái | `docker compose ps` |
 | Xem log | `docker compose logs -f postgres` (hoặc `api`, `web`, `migrate` với `--profile full`) |
 | Mở psql | `docker compose exec postgres psql -U postgres -d bookshelf` |
+| Xem thư viện component (Storybook) | `pnpm --filter @bookshelf/web storybook`, mở http://localhost:6006 |
 | Dừng, giữ dữ liệu | `docker compose down` |
 | Xóa sạch cơ sở dữ liệu và tạo lại từ đầu | `docker compose down -v`, rồi `docker compose up -d` và chạy lại migration |
 | Đổi mật khẩu cơ sở dữ liệu ở máy mình | Sao chép `.env.example` ở thư mục gốc thành `.env`, sửa, sửa `apps/api/.env` cho khớp, rồi xóa sạch và tạo lại như dòng trên |

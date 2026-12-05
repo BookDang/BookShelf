@@ -68,7 +68,8 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 | Tệp kiểu dữ liệu (`shared`) | `<đối-tượng>.types.ts` | `loan.types.ts` |
 | Tệp hằng số (`shared`) | `<đối-tượng>.constants.ts` | `loan.constants.ts` |
 | Tệp kiểm thử | API: `<tệp>.spec.ts` (mặc định của NestJS); web và `shared`: `<tệp>.test.ts` hoặc `.test.tsx`; đặt cạnh tệp được kiểm thử | `loans.service.spec.ts`, `useCheckout.test.ts` |
-| Tệp câu chuyện thư viện mẫu | `<Component>.stories.tsx` (nếu #19 chọn Storybook) | `Button.stories.tsx` |
+| Tệp câu chuyện thư viện mẫu | `<Component>.stories.tsx` (Storybook — ADR-0005) | `Button.stories.tsx` |
+| Tệp style của component | `<Component>.module.css` cạnh component, chỉ dùng biến trong `styles/tokens.css` (ADR-0005) | `Button.module.css` |
 
 ## 4. Mã TypeScript
 
@@ -131,7 +132,7 @@ Phiếu mượn dùng `OPEN` chứ không dùng `ON_LOAN` dù nhãn tiếng Vi�
 
 ### 4.4. Import và export
 
-- **Dùng export có tên** (`export function`, `export const`). Chỉ dùng `export default` ở nơi framework bắt buộc: `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, tệp cấu hình.
+- **Dùng export có tên** (`export function`, `export const`). Chỉ dùng `export default` ở nơi framework bắt buộc: `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, tệp cấu hình, tệp story `*.stories.tsx` và cấu hình trong `.storybook/` (ADR-0005).
 - **Đường dẫn import:**
   - Trong một ứng dụng, import theo alias `@/` trỏ tới `src/` (ví dụ `@/features/loans`, `@/components/atoms/Button`); chỉ dùng đường dẫn tương đối cho tệp cùng thư mục hoặc thư mục con trực tiếp.
   - Next.js hỗ trợ sẵn alias qua `paths` trong `tsconfig.json`. Với `apps/api`, Nest CLI đổi alias thành đường dẫn tương đối khi build, Vitest đọc `paths` khi chạy kiểm thử (cấu hình trong #16).
