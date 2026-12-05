@@ -565,7 +565,7 @@ Theo overview mục 7.2, ứng dụng dùng hai tài khoản PostgreSQL với t�
 | `bookshelf_migrator` | TypeORM CLI khi chạy migration (bước triển khai riêng — ADR-0002 quy ước 2) | Sở hữu cơ sở dữ liệu và mọi đối tượng trong schema `public`; được chạy DDL |
 | `bookshelf_app` | Ứng dụng NestJS | `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên bảng; dùng sequence; gọi hàm. **Không** có quyền DDL. Trên `audit_logs` chỉ `SELECT`, `INSERT`. Không có quyền trên bảng lịch sử migration của TypeORM (`typeorm_migrations`) và sequence của nó |
 
-**Tạo tài khoản** cần quyền superuser, làm một lần cho mỗi môi trường, ngoài migration:
+**Tạo tài khoản** cần quyền superuser, làm một lần cho mỗi môi trường, ngoài migration. Mọi môi trường chạy cùng một tệp `infra/database/create-database.sql` bằng psql, mật khẩu truyền qua biến `migrator_password`, `app_password`, để các môi trường không lệch nhau. Nội dung tệp:
 
 ```sql
 CREATE ROLE bookshelf_migrator LOGIN PASSWORD '...';
@@ -578,7 +578,7 @@ GRANT USAGE ON SCHEMA public TO bookshelf_app;
 
 | Môi trường | Ai tạo | Issue |
 |---|---|---|
-| Máy phát triển | Script khởi tạo của container PostgreSQL | #17 |
+| Máy phát triển | Script khởi tạo của container PostgreSQL (`infra/docker/postgres-init.sh`) | #17 |
 | CI | Bước chuẩn bị trong workflow, trước khi chạy migration | #33 |
 | Môi trường kiểm thử và môi trường thật trên VPS | Script cài đặt | #18 |
 
