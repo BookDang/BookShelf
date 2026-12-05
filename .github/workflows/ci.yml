@@ -88,9 +88,23 @@ jobs:
           pnpm exec typeorm -d dist/database/data-source.js migration:revert
           pnpm exec typeorm -d dist/database/data-source.js migration:run
 
-      # After migrating, so tests can use the database
+      # Unit and integration tests; after migrating, so integration tests use
+      # the database (docs/testing/test-plan.md section 3)
       - name: Test
         run: pnpm test
+
+      # Line coverage of the business logic, at least 70% (NFR-06-02)
+      - name: Coverage
+        run: pnpm test:coverage
+
+      # End-to-end tests drive the built web app and API in a real browser
+      # (docs/testing/test-plan.md section 3.3). Before the smoke test, which
+      # keeps the API running until the job ends.
+      - name: Install Playwright browser
+        run: pnpm --filter @bookshelf/e2e exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
 
       # The built app connects as bookshelf_app and reports PostgreSQL as OK
       - name: Smoke test
