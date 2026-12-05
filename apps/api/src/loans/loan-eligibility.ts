@@ -1,9 +1,9 @@
 import {
   LOAN_ERROR_CODE,
+  type LoanEligibilityReason,
   type LoanEligibilityResponse,
   MEMBER_STATUS,
   type MemberStatus,
-  type Reason,
 } from "@bookshelf/shared";
 
 type LoanEligibilityInput = {
@@ -24,7 +24,7 @@ export function checkLoanEligibility({
   requestedCopyCount = 1,
 }: LoanEligibilityInput): LoanEligibilityResponse {
   const remainingLoans = Math.max(0, maxActiveLoans - activeLoanCount);
-  const reasons: Reason[] = [];
+  const reasons: LoanEligibilityReason[] = [];
 
   if (memberStatus !== MEMBER_STATUS.ACTIVE) {
     reasons.push({
