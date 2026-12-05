@@ -78,6 +78,7 @@
 | Component của React Aria là Client Component, làm tăng JavaScript gửi xuống trình duyệt | Atom không tương tác viết bằng HTML thường; trang vẫn là Server Component, chỉ phần có tương tác chạy ở trình duyệt |
 | CSS Modules không chặn được việc viết mã màu trực tiếp | Quy tắc trong ADR này và mục review của CONTRIBUTING; có thể thêm Stylelint về sau nếu vi phạm lặp lại |
 | React Aria chưa có bản dịch tiếng Việt: vài nhãn ẩn chỉ dành cho trình đọc màn hình (ví dụ nút đóng ẩn của danh sách chọn) được đọc bằng tiếng Anh | Mọi chữ hiển thị trên màn hình do component của dự án truyền vào bằng tiếng Việt; tránh dùng component của React Aria tự sinh chữ hiển thị; dùng bản dịch tiếng Việt khi React Aria bổ sung |
+| Thông báo nổi dùng `UNSTABLE_Toast` của React Aria: API có thể đổi ở bản phụ | Chỉ organism `Toaster` dùng; cập nhật React Aria thì chạy lại kiểm thử của `Toaster` và sửa trong một tệp |
 | Storybook có nhiều thư viện phụ thuộc, có thể chậm cập nhật theo Next.js | Chỉ là công cụ phát triển, không vào bản chạy thật; nếu không theo kịp có thể tạm bỏ mà không ảnh hưởng ứng dụng |
 
 ## Phương án đã cân nhắc
