@@ -1,0 +1,27 @@
+.link {
+  color: var(--color-primary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.link[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.inline {
+  text-decoration: underline;
+}
+
+.inline[data-hovered] {
+  color: var(--color-primary-hover);
+}
+
+.standalone {
+  text-decoration: none;
+}
+
+.standalone[data-hovered] {
+  text-decoration: underline;
+}

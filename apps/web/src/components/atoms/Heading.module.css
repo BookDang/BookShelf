@@ -1,0 +1,22 @@
+.heading {
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.sm {
+  font-size: var(--font-size-md);
+}
+
+.md {
+  font-size: var(--font-size-lg);
+}
+
+.lg {
+  font-size: var(--font-size-xl);
+}
+
+.xl {
+  font-size: var(--font-size-2xl);
+}
