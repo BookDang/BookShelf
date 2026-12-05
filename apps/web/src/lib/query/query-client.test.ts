@@ -93,6 +93,26 @@ describe("createBrowserQueryClient", () => {
     expect(mutationFn).toHaveBeenCalledTimes(1);
   });
 
+  it("does not leave an error behind when a query is cancelled", async () => {
+    const onSessionExpired = vi.fn();
+    const queryClient = createBrowserQueryClient({ onSessionExpired });
+    let received: AbortSignal | undefined;
+    const queryFn = ({ signal }: { signal: AbortSignal }) => {
+      received = signal;
+      return new Promise<string>((_, reject) => {
+        signal.addEventListener("abort", () => reject(apiError("cancelled")));
+      });
+    };
+
+    void queryClient.prefetchQuery({ queryKey: ["loans"], queryFn });
+    await vi.waitFor(() => expect(received).toBeDefined());
+    await queryClient.cancelQueries({ queryKey: ["loans"] });
+
+    expect(received?.aborted).toBe(true);
+    expect(queryClient.getQueryState(["loans"])).toMatchObject({ status: "pending", error: null });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
   it("keeps the error as an error: a failed query is not turned into data", async () => {
     const queryClient = createBrowserQueryClient({ onSessionExpired: vi.fn() });
     const error = apiError("http", 422);
