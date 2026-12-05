@@ -16,6 +16,9 @@ name: bookshelf
 secrets:
   database:
     file: ./.secrets/database
+  # Static seal key of OpenBao, created once by openbao-keygen
+  openbao_seal:
+    file: ./.secrets/openbao
 
 # One image for migrate, api and web. Only migrate builds it; the others reuse
 # it and never pull it, since it exists on this machine only.
@@ -25,38 +28,70 @@ x-app: &app
   profiles: [full]
 
 services:
-  # Secret store, simulated: dev mode keeps everything in memory and unseals
-  # itself, so it starts empty each time. Web UI: http://localhost:8200
-  # (sign in with the token below)
+  # Creates the static seal key on the first run only, then exits. The key
+  # stays on this machine: without it OpenBao cannot read its own data.
+  openbao-keygen:
+    image: openbao/openbao:2.7.3
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        if [ -s /out/unseal.key ]; then
+          echo "Seal key already exists"
+        else
+          umask 077
+          head -c 32 /dev/urandom > /out/unseal.key
+          echo "Created .secrets/openbao/unseal.key"
+        fi
+    volumes:
+      - ./.secrets/openbao:/out
+
+  # Secret store (ADR-0006): server mode with raft storage, unseals itself
+  # with the static key and configures itself on the first start
+  # (infra/docker/openbao/config.hcl). Web UI: http://localhost:8200, auth
+  # method userpass, user admin, password OPENBAO_ADMIN_PASSWORD.
   openbao:
     image: openbao/openbao:2.7.3
-    command:
-      - server
-      - -dev
-      - -dev-listen-address=0.0.0.0:8200
-      - -dev-root-token-id=${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+    command: ["server"]
+    environment:
+      # Read once, by self-initialization, to create the admin account
+      OPENBAO_ADMIN_PASSWORD: ${OPENBAO_ADMIN_PASSWORD:-admin}
+    secrets:
+      - openbao_seal
     ports:
       - "127.0.0.1:8200:8200"
+    volumes:
+      - ./infra/docker/openbao/config.hcl:/openbao/config/config.hcl:ro
+      - openbao-data:/openbao/file
+      # Audit log: docker compose exec openbao tail -f /openbao/logs/audit.log
+      - openbao-logs:/openbao/logs
     healthcheck:
+      # Exit code 0 only when initialized and unsealed
       test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
       interval: 2s
       timeout: 5s
-      retries: 20
+      retries: 30
+    depends_on:
+      openbao-keygen:
+        condition: service_completed_successfully
 
   # Runs once, then exits. Stands in for two people: an administrator who
   # stores the passwords in OpenBao, and a deploy step that reads them back
-  # into files for the containers that need them.
+  # into files for the containers that need them. Signs in as admin; never
+  # uses a root token.
   secrets-init:
     image: openbao/openbao:2.7.3
     entrypoint: ["/bin/sh", "-euc"]
     environment:
       BAO_ADDR: http://openbao:8200
-      BAO_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+      OPENBAO_ADMIN_PASSWORD: ${OPENBAO_ADMIN_PASSWORD:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       BOOKSHELF_MIGRATOR_PASSWORD: ${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}
       BOOKSHELF_APP_PASSWORD: ${BOOKSHELF_APP_PASSWORD:-app}
     command:
       - |
+        BAO_TOKEN="$$(bao login -method=userpass -token-only -no-store \
+          username=admin password="$$OPENBAO_ADMIN_PASSWORD")"
+        export BAO_TOKEN
         bao kv put -mount=secret bookshelf/database \
           postgres_password="$$POSTGRES_PASSWORD" \
           migrator_password="$$BOOKSHELF_MIGRATOR_PASSWORD" \
@@ -173,3 +208,5 @@ services:
 
 volumes:
   postgres-data:
+  openbao-data:
+  openbao-logs:
