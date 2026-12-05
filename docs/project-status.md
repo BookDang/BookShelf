@@ -4,12 +4,12 @@
 > **Mô hình phát triển:** Agile (Scrum). Sprint kết thúc khi hoàn thành mọi issue của sprint; mục tiêu mỗi sprint là 3 ngày  
 > **Công nghệ:** nginx, Next.js (cổng duy nhất tới API), NestJS, PostgreSQL 18, TypeORM; email qua dịch vụ SMTP bên ngoài; triển khai trên VPS tự dựng (Docker chỉ dùng khi phát triển) — xem [danh sách ADR](architecture/adr/README.md)  
 > **Bảng công việc:** [GitHub Project "BookShelf MVP"](https://github.com/users/BookDang/projects/4)  
-> **Giai đoạn hiện tại:** Sprint 0 — chuẩn bị nền tảng kỹ thuật; còn #21 (tên miền, email) và #18 (VPS), cần mua tên miền, VPS và mở tài khoản dịch vụ email  
-> **Tiếp theo:** Sprint 1 — tài khoản và phân quyền
+> **Giai đoạn hiện tại:** Sprint 1 — tài khoản và phân quyền; kèm #21 (tên miền, email) và #18 (môi trường kiểm thử trên VPS) chuyển từ Sprint 0  
+> **Tiếp theo:** Sprint 2 — danh mục và kho sách  
 
 Tài liệu theo dõi dự án đang ở đâu trong vòng đời phát triển phần mềm (SDLC), những việc đã xong, những việc còn lại và lộ trình các sprint.
 
-**Ký hiệu trạng thái:** ✅ Hoàn thành · 🟡 Đang thực hiện · 🟠 Làm một phần · ⬜ Chưa bắt đầu
+**Ký hiệu trạng thái:** ✅ Hoàn thành · 🟡 Đang thực hiện · 🟠 Làm một phần · ⬜ Chưa bắt đầu · ➡️ Chuyển sang sprint sau
 
 ## 1. Tổng quan theo SDLC
 
@@ -19,7 +19,7 @@ Dự án theo mô hình Agile: sau khi chốt yêu cầu ban đầu, các giai �
 |---|---|---|---|---|
 | 1 | Lập kế hoạch (Planning) | 🟠 Làm một phần | Mục tiêu, phạm vi MVP và phần ngoài phạm vi trong issue #1; lộ trình sprint tại mục 4. Chưa có ước lượng nguồn lực và thời gian cụ thể. | — |
 | 2 | Phân tích yêu cầu (Requirements) | ✅ Hoàn thành | Bộ tài liệu yêu cầu ban đầu tại [docs/requirements/](requirements/); issue #1 đã đóng. Các vấn đề OI-01 → OI-05 còn chờ thư viện xác nhận (mục 2.3). Được tinh chỉnh tiếp qua phản hồi sau mỗi sprint. | [#1](https://github.com/BookDang/BookShelf/issues/1) |
-| 3 | **Thiết kế (Design)** | 🟡 **Đang thực hiện** | Phần nền tảng ở Sprint 0 (mục 3): công nghệ, kiến trúc, quy ước, cơ sở dữ liệu, API, giao diện, kiểm thử đã xong; còn môi trường kiểm thử trên VPS và dịch vụ email (mục 3.1). Thiết kế chi tiết của từng tính năng trong sprint thực hiện tính năng đó. | [#3](https://github.com/BookDang/BookShelf/issues/3) |
+| 3 | **Thiết kế (Design)** | 🟡 **Đang thực hiện** | Phần nền tảng ở Sprint 0 (mục 3): công nghệ, kiến trúc, quy ước, cơ sở dữ liệu, API, giao diện, kiểm thử đã xong; môi trường kiểm thử trên VPS và dịch vụ email chuyển sang Sprint 1 (mục 3.1). Thiết kế chi tiết của từng tính năng trong sprint thực hiện tính năng đó. | [#3](https://github.com/BookDang/BookShelf/issues/3) |
 | 4 | Phát triển (Implementation) | ⬜ Chưa bắt đầu | Sprint 1 → Sprint 7 (mục 4). | [#4](https://github.com/BookDang/BookShelf/issues/4) → [#10](https://github.com/BookDang/BookShelf/issues/10) |
 | 5 | Kiểm thử (Testing) | 🟠 Làm một phần | [Kế hoạch kiểm thử](testing/test-plan.md) đã có; CI chạy kiểm thử đơn vị, tích hợp, đầu-cuối và đo độ bao phủ. Kiểm thử trong từng sprint theo Định nghĩa Hoàn thành (mục 3.2); kiểm thử tải, bảo mật và nghiệm thu MVP ở Sprint 7. | [#20](https://github.com/BookDang/BookShelf/issues/20) |
 | 6 | Triển khai (Deployment) | ⬜ Chưa bắt đầu | Sau khi nghiệm thu MVP (mục 5). | Chưa tạo |
@@ -92,12 +92,14 @@ Sprint 0 chạy song song với bước 1 và 2.
 | Khung giao diện và quy ước UI | NFR-07, NFR-08 | ✅ [ADR-0005](architecture/adr/0005-ui-tooling.md) (React Aria Components, CSS Modules, React Hook Form, Storybook); component đầu tiên theo Atomic Design; module `auth`, trang mẫu của từng khu vực, trang lỗi | [#19](https://github.com/BookDang/BookShelf/issues/19) |
 | Repo, CI chạy kiểm thử tự động, migration | NFR-06-03, NFR-06-04 | ✅ Monorepo pnpm; CI chạy định dạng, lint, kiểm tra kiểu, build, migration, kiểm thử và smoke test cho mỗi PR | [#16](https://github.com/BookDang/BookShelf/issues/16) |
 | Môi trường phát triển; dịch vụ email cho môi trường phát triển | NFR-06-05, NFR-06-06; CON-03 | ✅ Docker Compose (PostgreSQL 18, Mailpit, cách chạy đầy đủ qua nginx) — [local-setup.md](development/local-setup.md) | [#17](https://github.com/BookDang/BookShelf/issues/17) |
-| Môi trường kiểm thử trên VPS | NFR-03-02, NFR-05-06, NFR-05-12, NFR-06-06 | ⬜ Chờ mua VPS và tên miền (#21) | [#18](https://github.com/BookDang/BookShelf/issues/18) |
-| Chốt dịch vụ gửi email và tên miền | CON-03; NFR-05-06 | 🟡 ADR-0001 chốt cách gửi (SMTP qua dịch vụ bên ngoài); còn chọn nhà cung cấp và tên miền, cần mua và mở tài khoản | [#21](https://github.com/BookDang/BookShelf/issues/21) |
+| Môi trường kiểm thử trên VPS | NFR-03-02, NFR-05-06, NFR-05-12, NFR-06-06 | ➡️ Chuyển sang Sprint 1: chờ mua VPS và tên miền (#21) | [#18](https://github.com/BookDang/BookShelf/issues/18) |
+| Chốt dịch vụ gửi email và tên miền | CON-03; NFR-05-06 | ➡️ Chuyển sang Sprint 1. ADR-0001 chốt cách gửi (SMTP qua dịch vụ bên ngoài); còn chọn nhà cung cấp và tên miền, cần mua và mở tài khoản | [#21](https://github.com/BookDang/BookShelf/issues/21) |
 | Kế hoạch kiểm thử | Tiêu chí nghiệm thu của User Stories; cột "Cách kiểm chứng" của NFR | ✅ [test-plan.md](testing/test-plan.md); kiểm thử tích hợp, độ bao phủ, đầu-cuối (Playwright) chạy trong CI | [#20](https://github.com/BookDang/BookShelf/issues/20) |
 | Backlog trên GitHub: mỗi sprint một issue (nhãn `sprint`) chứa checklist story | [user-stories.md](requirements/user-stories.md) | ✅ | [#3](https://github.com/BookDang/BookShelf/issues/3) → [#10](https://github.com/BookDang/BookShelf/issues/10) |
 
 **Kết quả cuối Sprint 0:** một ứng dụng khung chạy được trên môi trường kiểm thử, CI tự động chạy kiểm thử cho mỗi thay đổi, và backlog Sprint 1 đã sẵn sàng.
+
+**Thực tế (05/12/2026):** ứng dụng khung, CI và backlog Sprint 1 đã xong; ứng dụng khung chạy được ở máy phát triển qua Docker Compose giống bố cục VPS. Môi trường kiểm thử trên VPS (#18) và dịch vụ email (#21) chuyển sang Sprint 1 vì cần mua tên miền, VPS và mở tài khoản dịch vụ email.
 
 ### 3.2. Định nghĩa Hoàn thành (Definition of Done)
 
@@ -120,20 +122,20 @@ Lộ trình là dự kiến, được điều chỉnh sau mỗi buổi review sp
 
 | Sprint | Mục tiêu | Kết quả demo | Thời gian dự kiến | Thời gian thực tế | Trạng thái | Issue |
 |---|---|---|---|---|---|---|
-| 0 | Nền tảng kỹ thuật (mục 3) | Ứng dụng khung chạy trên môi trường kiểm thử | 28/11 – 30/11/2026 | Từ 28/11/2026; quá mục tiêu 3 ngày, còn #18, #21 | 🟡 | [#3](https://github.com/BookDang/BookShelf/issues/3) |
-| 1 | Tài khoản và phân quyền | Quản trị viên được khởi tạo, tạo được tài khoản thủ thư; thủ thư kích hoạt và đăng nhập | 01/12 – 03/12/2026 | — | ⬜ | [#4](https://github.com/BookDang/BookShelf/issues/4) |
-| 2 | Danh mục và kho sách | Thủ thư nhập đầu sách, tác giả, thể loại và bản sách vào kho | 04/12 – 06/12/2026 | — | ⬜ | [#5](https://github.com/BookDang/BookShelf/issues/5) |
-| 3 | Độc giả | Thủ thư đăng ký độc giả; độc giả kích hoạt tài khoản | 07/12 – 09/12/2026 | — | ⬜ | [#6](https://github.com/BookDang/BookShelf/issues/6) |
-| 4 | Mượn và trả sách | **Mốc M1:** luồng mượn trả chạy được từ đầu đến cuối | 10/12 – 12/12/2026 | — | ⬜ | [#7](https://github.com/BookDang/BookShelf/issues/7) |
-| 5 | Xử lý ngoại lệ mượn trả và màn hình độc giả | Hủy và chuyển phiếu, sách mất và hư hỏng; độc giả xem sách đang mượn và lịch sử | 13/12 – 15/12/2026 | — | ⬜ | [#8](https://github.com/BookDang/BookShelf/issues/8) |
-| 6 | Tra cứu và báo cáo | **Mốc M2:** hoàn thành toàn bộ story Must | 16/12 – 18/12/2026 | — | ⬜ | [#9](https://github.com/BookDang/BookShelf/issues/9) |
-| 7 | Story Should và hoàn thiện NFR | **Mốc M3:** bản ứng viên phát hành, nghiệm thu MVP | 19/12 – 21/12/2026 | — | ⬜ | [#10](https://github.com/BookDang/BookShelf/issues/10) |
+| 0 | Nền tảng kỹ thuật (mục 3) | Ứng dụng khung chạy trên môi trường kiểm thử | 28/11 – 30/11/2026 | 28/11 – 05/12/2026; #18, #21 chuyển sang Sprint 1 | ✅ | [#3](https://github.com/BookDang/BookShelf/issues/3) |
+| 1 | Tài khoản và phân quyền | Quản trị viên được khởi tạo, tạo được tài khoản thủ thư; thủ thư kích hoạt và đăng nhập | 06/12 – 08/12/2026 | — | ⬜ | [#4](https://github.com/BookDang/BookShelf/issues/4) |
+| 2 | Danh mục và kho sách | Thủ thư nhập đầu sách, tác giả, thể loại và bản sách vào kho | 09/12 – 11/12/2026 | — | ⬜ | [#5](https://github.com/BookDang/BookShelf/issues/5) |
+| 3 | Độc giả | Thủ thư đăng ký độc giả; độc giả kích hoạt tài khoản | 12/12 – 14/12/2026 | — | ⬜ | [#6](https://github.com/BookDang/BookShelf/issues/6) |
+| 4 | Mượn và trả sách | **Mốc M1:** luồng mượn trả chạy được từ đầu đến cuối | 15/12 – 17/12/2026 | — | ⬜ | [#7](https://github.com/BookDang/BookShelf/issues/7) |
+| 5 | Xử lý ngoại lệ mượn trả và màn hình độc giả | Hủy và chuyển phiếu, sách mất và hư hỏng; độc giả xem sách đang mượn và lịch sử | 18/12 – 20/12/2026 | — | ⬜ | [#8](https://github.com/BookDang/BookShelf/issues/8) |
+| 6 | Tra cứu và báo cáo | **Mốc M2:** hoàn thành toàn bộ story Must | 21/12 – 23/12/2026 | — | ⬜ | [#9](https://github.com/BookDang/BookShelf/issues/9) |
+| 7 | Story Should và hoàn thiện NFR | **Mốc M3:** bản ứng viên phát hành, nghiệm thu MVP | 24/12 – 26/12/2026 | — | ⬜ | [#10](https://github.com/BookDang/BookShelf/issues/10) |
 
-Thời gian dự kiến tính theo mục tiêu 3 ngày mỗi sprint, bắt đầu từ 28/11/2026. Khi một sprint xong sớm hoặc muộn, cập nhật cột "Thời gian thực tế" và lùi hoặc kéo các mốc phía sau tương ứng.
+Thời gian dự kiến tính theo mục tiêu 3 ngày mỗi sprint, bắt đầu từ 28/11/2026; từ Sprint 1 lùi 5 ngày theo ngày kết thúc thực tế của Sprint 0. Khi một sprint xong sớm hoặc muộn, cập nhật cột "Thời gian thực tế" và lùi hoặc kéo các mốc phía sau tương ứng.
 
 ### 4.2. Story theo sprint
 
-**Sprint 1 — Tài khoản và phân quyền** (8 story Must)
+**Sprint 1 — Tài khoản và phân quyền** (8 story Must; kèm #21 và #18 chuyển từ Sprint 0)
 
 | Story | Tên | Ưu tiên |
 |---|---|---|
@@ -285,3 +287,4 @@ Các việc bắt buộc trước khi đưa vào sử dụng:
 | 29/11/2026 | Điều chỉnh tài liệu theo thực tế: dự án do một người phát triển (dùng hai tài khoản Git), không phải nhóm 2 người. Sửa ADR-0001, overview, độ dài sprint; CONTRIBUTING chuyển sang tự review theo danh sách kiểm tra và CI (#41). Các dòng nhật ký cũ ghi "hai thành viên" giữ nguyên. |
 | 30/11/2026 | Cập nhật theo tiến độ thực tế sau khi rà soát tài liệu và mã nguồn: giai đoạn Phân tích yêu cầu hoàn thành (#1 đã đóng; OI-01 → OI-05 còn mở); Sprint 0 đã xong #13, #22, #25, #29, #14, #16, #41, #15 và ADR-0003, ADR-0004 (#45); thêm hạng mục #44. Sửa hai chỗ mâu thuẫn trong yêu cầu: BR-06-11 (mô tả bắt buộc khi trả sách hư hỏng, khớp FR mục 4.9 và US-06-04) và US-01-09 (nhân viên chỉ xem thông tin cá nhân). Ghi rủi ro OI-02, OI-03 chưa được xác nhận. Sắp xếp nhật ký theo thứ tự thời gian, không sửa nội dung các dòng cũ. Hiện thực #46 (bộ gọi HTTP theo ADR-0003, tầng chuyển tiếp `/api` theo ADR-0004, thời gian chờ 30 giây) và nhật ký JSON có mã request ở NestJS. |
 | 05/12/2026 | Sprint 0 xong #44 (#47 → #49), #17 (Docker Compose), #19 (khung giao diện, ADR-0005), #20 (kế hoạch kiểm thử; CI chạy kiểm thử tích hợp, đầu-cuối và đo độ bao phủ). Sprint 0 vượt mục tiêu 3 ngày; còn #21 và #18, cần mua tên miền, VPS và mở tài khoản dịch vụ email. Các sprint sau chưa lùi ngày, sẽ lùi khi Sprint 0 kết thúc (mục 4.1). |
+| 05/12/2026 | Đóng Sprint 0 (28/11 – 05/12/2026, quá mục tiêu 3 ngày). Chuyển #21 và #18 sang Sprint 1 (#4) vì cần mua tên miền, VPS và mở tài khoản dịch vụ email; lùi thời gian dự kiến của Sprint 1 → Sprint 7 thêm 5 ngày. |
