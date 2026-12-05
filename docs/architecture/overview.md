@@ -282,6 +282,7 @@ apps/web/src/
 │   ├── query/                  # QueryClient (trình duyệt, máy chủ), QueryProvider, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
 │   ├── errors/                 # presentError: lỗi → câu thông báo, lỗi theo trường, hành động (quy ước API mục 11.5)
 │   ├── auth/                   # Người dùng hiện tại, vai trò
+│   ├── react-aria/             # ReactAriaProvider: ngôn ngữ vi-VN và điều hướng của React Aria qua router của Next.js (ADR-0005)
 │   └── format/                 # Định dạng số và văn bản hiển thị; ngày giờ dùng formatDateTime, formatDate trong packages/shared (quy ước API mục 10)
 └── proxy.ts                    # Next.js 16 (tên cũ middleware.ts): chuyển người chưa đăng nhập về /login; không chuyển tiếp /api
 ```
@@ -826,11 +827,11 @@ Quyết định ảnh hưởng lớn hoặc khó đảo ngược được tách 
 | Quy ước đặt tên (thư mục, tệp, class, component, biến, giá trị trạng thái, đường dẫn API, trường JSON, bảng, cột, biến môi trường) và quy ước viết mã | #29 — đã xong: [coding-conventions.md](../development/coding-conventions.md) |
 | Sơ đồ dữ liệu chi tiết, naming strategy của TypeORM theo #29, kiểu khóa chính, cách tìm kiếm không dấu | #14 — đã xong: [database.md](database.md) |
 | Định dạng lỗi, mã trạng thái, phân trang, idempotency, phiên bản trong API | #15 — đã xong: [api-conventions.md](api-conventions.md) |
-| Xử lý lỗi theo tầng ở giao diện: bộ gọi HTTP và tầng chuyển tiếp, SDK, TanStack Query, hiển thị lỗi ([Quy ước API](api-conventions.md) mục 11) | #44 (#46 → #49) |
+| Xử lý lỗi theo tầng ở giao diện: bộ gọi HTTP và tầng chuyển tiếp, SDK, TanStack Query, hiển thị lỗi ([Quy ước API](api-conventions.md) mục 11) | #44 (#46 → #49) — đã xong |
 | Nhật ký ứng dụng dạng JSON, có mã định danh request và người dùng, không ghi thông tin bí mật (mục 5.4; NFR-09-01, NFR-09-02) | Đã làm cùng #46 (không có issue riêng); gán `accountId` vào nhật ký khi làm xác thực ở Sprint 1 |
 | Hiện thực monorepo, công cụ, CI, luật kiểm tra import | #16 — đã xong |
-| Docker Compose cho môi trường phát triển | #17 |
+| Docker Compose cho môi trường phát triển | #17 — đã xong: [local-setup.md](../development/local-setup.md) |
 | Trình quản lý tiến trình, số VPS, script cài đặt và triển khai | #18 |
-| Thư viện component giao diện (làm nền cho atoms), thư viện form, style nền, công cụ thư viện mẫu (ví dụ Storybook), danh sách component đầu tiên theo từng cấp Atomic Design | #19 |
+| Thư viện component giao diện (làm nền cho atoms), thư viện form, style nền, công cụ thư viện mẫu (ví dụ Storybook), danh sách component đầu tiên theo từng cấp Atomic Design | #19 — công cụ: [ADR-0005](adr/0005-ui-tooling.md); component đầu tiên: `apps/web/src/components/` |
 | Công cụ và cách tổ chức kiểm thử | #20 |
 | Nhà cung cấp email, tên miền | #21 |

@@ -28,7 +28,8 @@
 
 - Mỗi atom có tương tác (`Button`, `Input`, `Select`…) bọc component tương ứng của React Aria Components và áp style nền. Atom không tương tác (`Heading`, `Badge`, `Spinner`) viết bằng HTML thường.
 - React Aria lo hành vi: bàn phím, focus, vai trò ARIA, liên kết nhãn với ô nhập, thông báo lỗi cho trình đọc màn hình. Atom chỉ lo hình thức.
-- Màn hình và module **không import thẳng** `react-aria-components`; luôn đi qua atoms, molecules, organisms trong `components/`. Đổi thư viện về sau chỉ phải sửa `components/`.
+- Màn hình và module **không import thẳng** `react-aria-components`; luôn đi qua atoms, molecules, organisms trong `components/`. Đổi thư viện về sau chỉ phải sửa `components/`. Luật ESLint chặn import `react-aria-components` ở ngoài `components/` và `lib/react-aria/`.
+- `lib/react-aria/ReactAriaProvider` bọc toàn ứng dụng trong `app/layout.tsx`: `I18nProvider` với `vi-VN` (định dạng số, ngày của React Aria; cùng ngôn ngữ ở máy chủ và trình duyệt nên hydrate ổn định) và `RouterProvider` dùng `router.push` của Next.js, để atom `Link` và dòng bảng điều hướng mà không tải lại trang.
 
 ### 2. Style: biến CSS trong `styles/`, CSS Modules trong component
 
@@ -47,11 +48,13 @@
 - Story đặt cạnh component (`Button.stories.tsx`), nhóm theo cấp: `Atoms/`, `Molecules/`, `Organisms/`, `Templates/`.
 - Mỗi component có ít nhất các story: bình thường, lỗi (nếu có trạng thái lỗi), nội dung dài.
 - `@storybook/addon-a11y` chạy axe trên từng story và báo lỗi tương phản, thiếu nhãn, sai vai trò ARIA.
+- CI cũng chạy axe trên mọi story trong `components/` (`components/stories-a11y.test.ts`, Vitest trên `happy-dom`): story có lỗi khả năng tiếp cận làm CI đỏ. Riêng tương phản màu cần bố cục của trình duyệt thật nên do `styles/tokens.test.ts` kiểm tra.
 - Chạy bằng `pnpm --filter @bookshelf/web storybook`; không triển khai Storybook lên VPS.
 
 ### 5. Kiểm thử component
 
 - Kiểm thử hành vi (bàn phím, gọi callback, hiện lỗi) bằng `@testing-library/react` trên `happy-dom`. Tệp `*.test.tsx` khai báo môi trường ở dòng đầu: `// @vitest-environment happy-dom`. Kiểm thử của `lib/` và `features/*/api` vẫn chạy trên Node.
+- `happy-dom` 21 có lỗi `document instanceof Document` trả về `false`, làm React Aria tưởng focus không nằm trong hộp thoại hay danh sách; `vitest.setup.ts` vá đúng phép kiểm tra này. Bỏ bản vá khi `happy-dom` sửa lỗi.
 
 ## Lý do
 
@@ -74,6 +77,7 @@
 |---|---|
 | Component của React Aria là Client Component, làm tăng JavaScript gửi xuống trình duyệt | Atom không tương tác viết bằng HTML thường; trang vẫn là Server Component, chỉ phần có tương tác chạy ở trình duyệt |
 | CSS Modules không chặn được việc viết mã màu trực tiếp | Quy tắc trong ADR này và mục review của CONTRIBUTING; có thể thêm Stylelint về sau nếu vi phạm lặp lại |
+| React Aria chưa có bản dịch tiếng Việt: vài nhãn ẩn chỉ dành cho trình đọc màn hình (ví dụ nút đóng ẩn của danh sách chọn) được đọc bằng tiếng Anh | Mọi chữ hiển thị trên màn hình do component của dự án truyền vào bằng tiếng Việt; tránh dùng component của React Aria tự sinh chữ hiển thị; dùng bản dịch tiếng Việt khi React Aria bổ sung |
 | Storybook có nhiều thư viện phụ thuộc, có thể chậm cập nhật theo Next.js | Chỉ là công cụ phát triển, không vào bản chạy thật; nếu không theo kịp có thể tạm bỏ mà không ảnh hưởng ứng dụng |
 
 ## Phương án đã cân nhắc
