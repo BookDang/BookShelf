@@ -281,10 +281,11 @@ apps/web/src/
 │   │                           #   Không chứa hàm của nghiệp vụ; mỗi module gọi API qua features/<module>/api/ (mục 6.3)
 │   ├── query/                  # QueryClient (trình duyệt, máy chủ), QueryProvider, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
 │   ├── errors/                 # presentError: lỗi → câu thông báo, lỗi theo trường, hành động (quy ước API mục 11.5)
-│   ├── auth/                   # Người dùng hiện tại, vai trò
+│   ├── auth/                   # Khu vực theo vai trò: đường dẫn công khai, trang chủ của mỗi vai trò (areas.ts, dùng cả ở proxy.ts)
+│   ├── forms/                  # sharedSchemaResolver: React Hook Form kiểm tra bằng schema dùng chung, câu lỗi của toFieldErrors (ADR-0005)
 │   ├── react-aria/             # ReactAriaProvider: ngôn ngữ vi-VN và điều hướng của React Aria qua router của Next.js (ADR-0005)
 │   └── format/                 # Định dạng số và văn bản hiển thị; ngày giờ dùng formatDateTime, formatDate trong packages/shared (quy ước API mục 10)
-└── proxy.ts                    # Next.js 16 (tên cũ middleware.ts): chuyển người chưa đăng nhập về /login; không chuyển tiếp /api
+└── proxy.ts                    # Next.js 16 (tên cũ middleware.ts): chuyển người chưa đăng nhập về /login, đặt header x-pathname; không chạy cho /api
 ```
 
 ### 6.2. Các module giao diện
@@ -533,7 +534,7 @@ Dữ liệu theo người dùng không được cache ở máy chủ: `QueryClie
 - `proxy.ts` (Next.js 16 đổi tên từ `middleware.ts`) chỉ kiểm tra có cookie phiên hay không; không có thì chuyển về `/login` kèm đường dẫn để quay lại. `proxy.ts` không chuyển tiếp `/api` (việc của Route Handler `app/api/[...path]` — ADR-0004).
 - `proxy.ts` gắn đường dẫn và query của trang đang mở vào header `x-pathname` của request (#19), vì Server Component không tự đọc được URL của mình. Khi API trả 401 lúc render, `serverHttp` dùng header này để chuyển về `/login?next=…` (chỉ nhận đường dẫn trong site).
 - Layout khu vực độc giả và nhân viên gọi `GET /api/me` để lấy người dùng và vai trò; phiên hết hạn thì về `/login`; sai vai trò thì hiện trang không có quyền.
-- Sau khi đăng nhập, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff`. Nhân viên mở `/` cũng được chuyển tới `/staff`.
+- Sau khi đăng nhập, người dùng quay lại trang `next` nếu trang đó thuộc khu vực của vai trò mình; nếu không, mỗi vai trò được chuyển tới khu vực của mình: độc giả tới `/`, thủ thư và quản trị viên tới `/staff` (`pathAfterSignIn` trong `features/auth/model/`). Nhân viên mở `/` cũng được chuyển tới `/staff`.
 - Ẩn nút và menu theo vai trò chỉ để giao diện gọn; quyền thật sự do API kiểm tra (nguyên tắc P1).
 
 ### 6.7. Form, thông báo lỗi và quầy mượn trả
