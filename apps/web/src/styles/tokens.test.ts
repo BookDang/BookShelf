@@ -39,6 +39,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["color-text-muted", "color-surface"],
   ["color-text-muted", "color-surface-subtle"],
   ["color-primary", "color-surface"],
+  ["color-primary", "color-surface-subtle"],
+  ["color-primary-hover", "color-surface"],
   ["color-on-primary", "color-primary"],
   ["color-on-primary", "color-primary-hover"],
   ["color-danger", "color-surface"],
