@@ -280,6 +280,19 @@ return (
 - Lỗi có `fieldErrors` hiển thị cạnh từng trường; 403 hiện trang không có quyền; 404 hiện trang không tìm thấy; `network`, `timeout`, 5xx kèm nút thử lại; `cancelled` không hiện gì.
 - Không hiện `cause`, stack, `requestId` hay mã kỹ thuật cho người dùng (NFR-07-03).
 
+**Hiện thực** (`apps/web/src/lib/errors/`): `presentError(error, { messages })` là nơi duy nhất chuyển lỗi thành thứ người dùng thấy; màn hình chỉ vẽ theo kết quả.
+
+| Lỗi | Kết quả `presentError` |
+|---|---|
+| `cancelled` | `{ kind: "silent" }`: không hiện gì |
+| 403 | `{ kind: "forbidden", message }`: trang không có quyền, hoặc câu tại chỗ của dữ liệu |
+| 404 | `{ kind: "not_found", message }`: trang không tìm thấy, hoặc câu tại chỗ (ví dụ mã độc giả không tồn tại ở quầy mượn) |
+| Còn lại | `{ kind: "message", message, fieldErrors, action }`: `fieldErrors` là bảng `đường dẫn trường → câu` (mỗi trường một câu, câu đầu tiên); `action` là `retry` (`network`, `timeout`, `invalid_response`, 5xx), `reload` (`VERSION_CONFLICT`), `sign_in` (mất phiên), hoặc `none` |
+
+- Câu chung của giao diện nằm trong `error-messages.ts` (`ERROR_MESSAGES`, `GENERIC_ERROR_MESSAGE`). Màn hình truyền `messages` để dùng câu riêng cho mã nghiệp vụ của module; câu đó được ưu tiên trước câu chung và `detail` của API.
+- Lỗi không phải `ApiError` (lỗi lập trình) hiện câu chung kèm nút thử lại.
+- Component hiển thị (thông báo nổi, trạng thái lỗi, lỗi cạnh trường qua `FormField`, `error.tsx`, `not-found.tsx`) thuộc khung giao diện #19 và dùng `presentError`.
+
 Cuộn vô hạn: dùng `useInfiniteQuery`, `getNextPageParam` trả `nextCursor`; dừng khi `nextCursor` là `null`; đổi điều kiện lọc là đổi khóa truy vấn, nên tải lại từ đầu (mục 3.1).
 
 ### 11.6. SDK theo module (Domain API)
@@ -332,7 +345,8 @@ try {
 | `serverHttp`, `browserHttp`, `ApiError` có `kind`, timeout, hủy, `X-Request-Id`; `upstream.server.ts` và tầng chuyển tiếp `app/api/[...path]` (mục 11.1, 11.2, ADR-0004); NestJS gắn `X-Request-Id` cho mọi phản hồi và chỉ tin `X-Forwarded-For` từ loopback | `apps/web/src/lib/api/`, `apps/web/src/app/api/`, `apps/api/src/common/logging/`, `apps/api/src/main.ts` | #46 |
 | SDK theo module, mã lỗi nghiệp vụ có kiểu (mục 11.6): `isApiErrorCode`, luật ESLint cho `features/*/api/`, schema lý do có kiểu, module mẫu `features/loans/api/` | `apps/web/src/lib/api/`, `apps/web/src/features/<module>/api/`, `packages/shared/src/<module>/`, `eslint.config.mjs` | #47 |
 | TanStack Query: `QueryClient` cho trình duyệt và máy chủ, quy tắc thử lại, xử lý chung 401, `QueryProvider`, đọc trước ở Server Component rồi hydrate (mục 11.3, 11.4); `ApiError.path` và `isSessionExpired` | `apps/web/src/lib/query/`, `apps/web/src/lib/api/`, `apps/web/src/app/layout.tsx` | #48 |
-| Hiển thị lỗi (mục 11.5) | `apps/web/src/lib/`, component | #49, phối hợp #19 |
+| Hiển thị lỗi (mục 11.5): `presentError`, câu thông báo chung | `apps/web/src/lib/errors/` | #49 |
+| Component hiển thị lỗi, `error.tsx`, `not-found.tsx`, lỗi cạnh trường | `apps/web/src/components/`, `apps/web/src/app/` | #19 |
 | Xác thực, kiểm tra `Origin`, giới hạn đăng nhập sai | `auth`, `common` | Sprint 1 |
 | `Idempotency-Key` | `common` (`IdempotencyService`) | Sprint 4 |
 | Mã nghiệp vụ của từng module | `packages/shared/src/<module>/` | Khi hiện thực nghiệp vụ |
