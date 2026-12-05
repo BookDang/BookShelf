@@ -4,7 +4,7 @@
 > **Mô hình phát triển:** Agile (Scrum). Sprint kết thúc khi hoàn thành mọi issue của sprint; mục tiêu mỗi sprint là 3 ngày  
 > **Công nghệ:** nginx, Next.js (cổng duy nhất tới API), NestJS, PostgreSQL 18, TypeORM; email qua dịch vụ SMTP bên ngoài; triển khai trên VPS tự dựng (Docker chỉ dùng khi phát triển) — xem [danh sách ADR](architecture/adr/README.md)  
 > **Bảng công việc:** [GitHub Project "BookShelf MVP"](https://github.com/users/BookDang/projects/4)  
-> **Giai đoạn hiện tại:** Sprint 1 — tài khoản và phân quyền; kèm #21 (tên miền, email) và #18 (môi trường kiểm thử trên VPS) chuyển từ Sprint 0  
+> **Giai đoạn hiện tại:** Sprint 1 — tài khoản và phân quyền; đã tạo issue #69 → #78, chưa bắt đầu làm  
 > **Tiếp theo:** Sprint 2 — danh mục và kho sách  
 
 Tài liệu theo dõi dự án đang ở đâu trong vòng đời phát triển phần mềm (SDLC), những việc đã xong, những việc còn lại và lộ trình các sprint.
@@ -92,8 +92,8 @@ Sprint 0 chạy song song với bước 1 và 2.
 | Khung giao diện và quy ước UI | NFR-07, NFR-08 | ✅ [ADR-0005](architecture/adr/0005-ui-tooling.md) (React Aria Components, CSS Modules, React Hook Form, Storybook); component đầu tiên theo Atomic Design; module `auth`, trang mẫu của từng khu vực, trang lỗi | [#19](https://github.com/BookDang/BookShelf/issues/19) |
 | Repo, CI chạy kiểm thử tự động, migration | NFR-06-03, NFR-06-04 | ✅ Monorepo pnpm; CI chạy định dạng, lint, kiểm tra kiểu, build, migration, kiểm thử và smoke test cho mỗi PR | [#16](https://github.com/BookDang/BookShelf/issues/16) |
 | Môi trường phát triển; dịch vụ email cho môi trường phát triển | NFR-06-05, NFR-06-06; CON-03 | ✅ Docker Compose (PostgreSQL 18, Mailpit, cách chạy đầy đủ qua nginx) — [local-setup.md](development/local-setup.md) | [#17](https://github.com/BookDang/BookShelf/issues/17) |
-| Môi trường kiểm thử trên VPS | NFR-03-02, NFR-05-06, NFR-05-12, NFR-06-06 | ➡️ Chuyển sang Sprint 1: chờ mua VPS và tên miền (#21) | [#18](https://github.com/BookDang/BookShelf/issues/18) |
-| Chốt dịch vụ gửi email và tên miền | CON-03; NFR-05-06 | ➡️ Chuyển sang Sprint 1. ADR-0001 chốt cách gửi (SMTP qua dịch vụ bên ngoài); còn chọn nhà cung cấp và tên miền, cần mua và mở tài khoản | [#21](https://github.com/BookDang/BookShelf/issues/21) |
+| Môi trường kiểm thử trên VPS | NFR-03-02, NFR-05-06, NFR-05-12, NFR-06-06 | ➡️ Chưa xếp sprint: chờ mua VPS và tên miền (#21) | [#18](https://github.com/BookDang/BookShelf/issues/18) |
+| Chốt dịch vụ gửi email và tên miền | CON-03; NFR-05-06 | ➡️ Chưa xếp sprint: chờ mua tên miền và mở tài khoản dịch vụ email. ADR-0001 chốt cách gửi (SMTP qua dịch vụ bên ngoài); còn chọn nhà cung cấp và tên miền | [#21](https://github.com/BookDang/BookShelf/issues/21) |
 | Kế hoạch kiểm thử | Tiêu chí nghiệm thu của User Stories; cột "Cách kiểm chứng" của NFR | ✅ [test-plan.md](testing/test-plan.md); kiểm thử tích hợp, độ bao phủ, đầu-cuối (Playwright) chạy trong CI | [#20](https://github.com/BookDang/BookShelf/issues/20) |
 | Backlog trên GitHub: mỗi sprint một issue (nhãn `sprint`) chứa checklist story | [user-stories.md](requirements/user-stories.md) | ✅ | [#3](https://github.com/BookDang/BookShelf/issues/3) → [#10](https://github.com/BookDang/BookShelf/issues/10) |
 
@@ -109,7 +109,7 @@ Một User Story chỉ được coi là hoàn thành khi:
 - Mỗi Business Rule liên quan có ít nhất một kiểm thử tự động. NFR-06-01 chỉ bắt buộc với BR-03, BR-05, BR-06; dự án áp dụng cho mọi Business Rule.
 - Quyền truy cập được kiểm tra ở phía máy chủ (NFR-05-07); các thao tác thuộc danh sách NFR-05-08 được ghi nhật ký kiểm toán.
 - Mã nguồn đã được review và CI chạy thành công.
-- Đã được kiểm tra trên môi trường kiểm thử.
+- Đã được kiểm tra trên môi trường kiểm thử. Đến khi có môi trường kiểm thử trên VPS (#18), kiểm tra ở máy bằng cách chạy đầy đủ của Docker Compose, bố cục giống VPS ([local-setup.md](development/local-setup.md) mục 3); email xem qua Mailpit.
 - Tài liệu yêu cầu được cập nhật nếu có thay đổi phát sinh trong quá trình làm.
 
 ## 4. Lộ trình sprint
@@ -135,7 +135,7 @@ Thời gian dự kiến tính theo mục tiêu 3 ngày mỗi sprint, bắt đầ
 
 ### 4.2. Story theo sprint
 
-**Sprint 1 — Tài khoản và phân quyền** (8 story Must; kèm #21 và #18 chuyển từ Sprint 0)
+**Sprint 1 — Tài khoản và phân quyền** (8 story Must)
 
 | Story | Tên | Ưu tiên |
 |---|---|---|
@@ -147,6 +147,8 @@ Thời gian dự kiến tính theo mục tiêu 3 ngày mỗi sprint, bắt đầ
 | US-01-05 | Tạo tài khoản nhân viên | Must |
 | US-01-07 | Khóa và mở khóa tài khoản | Must |
 | US-01-08 | Phân quyền người dùng | Must |
+
+Issue: story #70 → #77; kỹ thuật #69 (nền tảng xác thực và phân quyền, làm đầu tiên) và #78 (đổi tên tệp Compose). Phần của độc giả làm ở Sprint 3, khi có hồ sơ độc giả: US-01-11 AC3 (thủ thư gửi lại liên kết cho độc giả) và AC4, US-01-05 AC2 (email trùng với hồ sơ độc giả).
 
 **Sprint 2 — Danh mục và kho sách** (9 story Must)
 
@@ -288,3 +290,4 @@ Các việc bắt buộc trước khi đưa vào sử dụng:
 | 30/11/2026 | Cập nhật theo tiến độ thực tế sau khi rà soát tài liệu và mã nguồn: giai đoạn Phân tích yêu cầu hoàn thành (#1 đã đóng; OI-01 → OI-05 còn mở); Sprint 0 đã xong #13, #22, #25, #29, #14, #16, #41, #15 và ADR-0003, ADR-0004 (#45); thêm hạng mục #44. Sửa hai chỗ mâu thuẫn trong yêu cầu: BR-06-11 (mô tả bắt buộc khi trả sách hư hỏng, khớp FR mục 4.9 và US-06-04) và US-01-09 (nhân viên chỉ xem thông tin cá nhân). Ghi rủi ro OI-02, OI-03 chưa được xác nhận. Sắp xếp nhật ký theo thứ tự thời gian, không sửa nội dung các dòng cũ. Hiện thực #46 (bộ gọi HTTP theo ADR-0003, tầng chuyển tiếp `/api` theo ADR-0004, thời gian chờ 30 giây) và nhật ký JSON có mã request ở NestJS. |
 | 05/12/2026 | Sprint 0 xong #44 (#47 → #49), #17 (Docker Compose), #19 (khung giao diện, ADR-0005), #20 (kế hoạch kiểm thử; CI chạy kiểm thử tích hợp, đầu-cuối và đo độ bao phủ). Sprint 0 vượt mục tiêu 3 ngày; còn #21 và #18, cần mua tên miền, VPS và mở tài khoản dịch vụ email. Các sprint sau chưa lùi ngày, sẽ lùi khi Sprint 0 kết thúc (mục 4.1). |
 | 05/12/2026 | Đóng Sprint 0 (28/11 – 05/12/2026, quá mục tiêu 3 ngày). Chuyển #21 và #18 sang Sprint 1 (#4) vì cần mua tên miền, VPS và mở tài khoản dịch vụ email; lùi thời gian dự kiến của Sprint 1 → Sprint 7 thêm 5 ngày. |
+| 05/12/2026 | Lên kế hoạch Sprint 1: tạo issue #69 → #78 (sub-issue của #4). Đưa #21 và #18 ra khỏi Sprint 1, chưa xếp sprint; đến khi có #18, Định nghĩa Hoàn thành kiểm tra ở máy bằng Docker Compose (mục 3.2). |
