@@ -13,8 +13,10 @@ async function bootstrap(): Promise<void> {
     logger: new AppLogger(),
   });
   // Only the Next.js gateway on this machine may set X-Forwarded-For, so the
-  // client IP in logs cannot be faked from outside (ADR-0004 section 3)
-  app.set("trust proxy", "loopback");
+  // client IP in logs cannot be faked from outside (ADR-0004 section 3).
+  // API_TRUST_PROXY exists for the Docker "full" profile, where Next.js runs in
+  // another container (compose.yaml); servers keep the default.
+  app.set("trust proxy", process.env.API_TRUST_PROXY ?? "loopback");
   configureApp(app);
   await app.listen(
     Number(process.env.API_PORT ?? DEFAULT_PORT),
