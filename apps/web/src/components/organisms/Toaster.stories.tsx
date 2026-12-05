@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { Button } from "@/components/atoms/Button";
 
-import { showToast, Toaster, toastQueue,type ToastTone } from "./Toaster";
+import { showToast, Toaster, toastQueue, type ToastTone } from "./Toaster";
 
 type ToasterStoryArgs = {
   messages: { message: string; tone: ToastTone }[];
