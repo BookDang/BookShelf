@@ -1,4 +1,4 @@
-import type { DefaultError, QueryClient } from "@tanstack/react-query";
+import { type DefaultError, dehydrate, type QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { ERROR_CODE } from "@bookshelf/shared";
@@ -164,5 +164,33 @@ describe("createServerQueryClient", () => {
       kind: "network",
     });
     expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("server prefetch and hydration (ADR-0003 section 3.1)", () => {
+  it("sends successful answers to the browser", async () => {
+    const queryClient = createServerQueryClient();
+    await queryClient.prefetchQuery({ queryKey: ["loans"], queryFn: () => Promise.resolve("ok") });
+
+    expect(dehydrate(queryClient).queries.map(({ queryKey }) => queryKey)).toEqual([["loans"]]);
+  });
+
+  it("never puts a failed query into the HTML (section 7)", async () => {
+    const queryClient = createServerQueryClient();
+    await queryClient.prefetchQuery({
+      queryKey: ["loans"],
+      queryFn: () => Promise.reject(apiError("http", 500)),
+    });
+
+    expect(dehydrate(queryClient).queries).toEqual([]);
+  });
+
+  it("lets fetchQuery throw, so a page can call notFound() or redirect()", async () => {
+    const queryClient = createServerQueryClient();
+    const error = apiError("http", 404);
+
+    await expect(
+      queryClient.fetchQuery({ queryKey: ["loans"], queryFn: () => Promise.reject(error) }),
+    ).rejects.toBe(error);
   });
 });
