@@ -10,6 +10,7 @@ ADR (Architecture Decision Record) ghi lại một quyết định kỹ thuật 
 | [0002](0002-orm.md) | ORM và công cụ migration | Đã chấp nhận | 28/11/2026 | #12 |
 | [0003](0003-tanstack-query.md) | Dùng TanStack Query và mô hình xử lý lỗi theo tầng ở giao diện | Đã chấp nhận | 29/11/2026 | #45 |
 | [0004](0004-nextjs-gateway.md) | Next.js là cổng duy nhất, chuyển tiếp mỏng `/api` tới NestJS | Đã chấp nhận | 29/11/2026 | #45 |
+| [0005](0005-ui-tooling.md) | Công cụ giao diện: React Aria Components, CSS Modules, React Hook Form, Storybook | Đã chấp nhận | 05/12/2026 | #57 |
 
 ## Khi nào cần viết ADR
 
