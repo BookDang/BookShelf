@@ -252,7 +252,8 @@ Lý do không trả entity trực tiếp: tránh lộ dữ liệu nhạy cảm (
 | Ánh xạ entity sang response (`*.mapper.ts`), khai báo tên cột tường minh | Mọi PR có entity hoặc API | Người review: không có entity nào được trả trực tiếp; mỗi tên cột khai báo tay có chú thích lý do |
 | Đường dẫn API, trường JSON, mã lỗi | #15 | Kiểm thử tích hợp API, review |
 | Luật ESLint: `@typescript-eslint/naming-convention`, đặt tên tệp, thứ tự import, cấm `enum`, cấm `any`, cấm import sâu vào module khác; cấu hình Prettier | #16 | CI chạy trên mọi PR |
-| Đặt tên component, cấu trúc thư mục giao diện | #19 | Review, thư viện mẫu |
+| Đặt tên component, cấu trúc thư mục giao diện; luật ESLint: component chỉ import cùng cấp hoặc cấp thấp hơn, `components/` không import `features/`, chỉ `components/` import `react-aria-components` (overview mục 6.4, ADR-0005) | #19 | CI chạy trên mọi PR; review, thư viện mẫu |
+| Khả năng tiếp cận của component: mọi story qua axe (`components/stories-a11y.test.ts`), tương phản màu (`styles/tokens.test.ts`) | #19 | CI chạy trên mọi PR |
 | Các quy tắc chưa kiểm tra tự động (bảng thuật ngữ, ý nghĩa của tên, chú thích) | Mọi PR | Người review |
 
 Khi cần thay đổi quy ước, sửa tài liệu này trong một PR riêng trước, rồi mới áp dụng vào mã.
