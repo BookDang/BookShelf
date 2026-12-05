@@ -41,9 +41,12 @@ Tên tiếng Anh thống nhất cho các khái niệm trong [Business Rules](../
 | Chính sách mượn trả | `loanPolicy` | Module `loan-policies`, bảng `loan_policies`, API `/api/loan-policies` |
 | Lần thay đổi chính sách | `loanPolicyChange` | Bảng `loan_policy_changes` |
 | Lần thay đổi trạng thái bản sách | `copyStatusChange` | Bảng `copy_status_changes` |
+| Lần thay đổi trạng thái thành viên | `memberStatusChange` | Bảng `member_status_changes` |
+| Tình trạng sách khi trả | `returnCondition` | `USABLE` (sử dụng được), `DAMAGED` (hư hỏng) |
 | Token kích hoạt, khôi phục mật khẩu | `authToken` | Bảng `auth_tokens` |
 | Email chờ gửi (outbox) | `outboxEmail` | Bảng `outbox_emails` |
 | Nhật ký kiểm toán | `auditLog` | Bảng `audit_logs` |
+| Khóa chống gửi trùng | `idempotencyKey` | Bảng `idempotency_keys`, header `Idempotency-Key` |
 
 Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ viết tắt viết như một từ thường theo kiểu đặt tên: `isbn`, `Isbn`, `ISBN` (trong hằng số); `apiUrl`, không viết `APIURL`.
 
@@ -53,13 +56,14 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 |---|---|---|
 | Thư mục | `kebab-case` | `loan-items/`, `features/loans/` |
 | Tệp thường (TypeScript) | `kebab-case.ts` | `date-time.ts`, `loan.view.ts` |
-| Tệp NestJS | `<tên>.<loại>.ts`, loại là một trong: `module`, `controller`, `service`, `entity`, `mapper`, `guard`, `pipe`, `filter`, `interceptor`, `decorator`, `strategy`, `command` | `loans.module.ts`, `loans.controller.ts`, `loans.service.ts`, `loan-item.entity.ts`, `loans.mapper.ts`, `roles.guard.ts` |
+| Tệp NestJS | `<tên>.<loại>.ts`, loại là một trong: `module`, `controller`, `service`, `entity`, `mapper`, `guard`, `pipe`, `filter`, `interceptor`, `middleware`, `decorator`, `strategy`, `logger`, `command` | `loans.module.ts`, `loans.controller.ts`, `loans.service.ts`, `loan-item.entity.ts`, `loans.mapper.ts`, `roles.guard.ts`, `request-context.middleware.ts`, `app.logger.ts` |
 | Thư mục trong `packages/shared` | `src/<module>/`, tên trùng với module API; `src/common/` cho phần dùng chung giữa các module (phân trang, định dạng lỗi, ngày giờ) | `shared/src/loans/loan.schema.ts`, `shared/src/common/date-time.ts` |
 | Tệp migration | Tên do TypeORM CLI sinh: `<timestamp>-<DescriptionInPascalCase>.ts`, phần mô tả bằng tiếng Anh | `1764400000000-CreateLoans.ts` |
 | Tệp component React | `PascalCase.tsx`, trùng tên component được export | `CheckoutCart.tsx`, `FormField.tsx` |
-| Tệp trang Next.js | Theo quy ước của Next.js | `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx` |
+| Tệp trang Next.js | Theo quy ước của Next.js | `page.tsx`, `layout.tsx`, `route.ts`, `error.tsx`, `not-found.tsx`, `proxy.ts` (Next.js 16, tên cũ `middleware.ts`) |
 | Tệp hook | `useXxx.ts`, trùng tên hook | `useCheckout.ts` |
-| Tệp gọi API (web) | `<module>.server.ts`, `<module>.client.ts` | `loans.server.ts`, `loans.client.ts` |
+| Tệp gọi API của module (web, SDK và khóa truy vấn — ADR-0003) | `<module>.api.ts`, `<module>.queries.ts` | `loans.api.ts`, `loans.queries.ts` |
+| Bộ gọi HTTP (web, `lib/api`) | Interface `HttpClient` và phần lõi dùng chung: `http-core.ts` (ADR-0003 gọi là `http-client.ts`; đổi tên để không nhầm với `http.client.ts`). Mỗi bộ gọi: `http.<nơi-chạy>.ts`. Phần chỉ chạy ở máy chủ có đuôi `.server.ts` | `http-core.ts`, `http.server.ts`, `http.client.ts`, `upstream.server.ts` |
 | Tệp schema Zod (`shared`) | `<đối-tượng>.schema.ts` | `loan.schema.ts` |
 | Tệp kiểu dữ liệu (`shared`) | `<đối-tượng>.types.ts` | `loan.types.ts` |
 | Tệp hằng số (`shared`) | `<đối-tượng>.constants.ts` | `loan.constants.ts` |
@@ -80,7 +84,7 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 | Kiểu dữ liệu (`type`) | `PascalCase`; không thêm tiền tố `I` hay `T` | `LoanResponse`, `CheckoutItemView` |
 | Kiểu request, response của API | `<Hành-động><Đối-tượng>Input`, `<Đối-tượng>Response` | `CreateLoanInput`, `LoanResponse` |
 | Kiểu dữ liệu hiển thị (`model/` của web) | `<Đối-tượng>View` | `LoanItemView`, `CheckoutItemView` |
-| Schema Zod | `camelCase` + `Schema`; kiểu suy ra cùng tên bỏ `Schema`, viết `PascalCase` | `createLoanSchema` → `type CreateLoanInput = z.infer<typeof createLoanSchema>` |
+| Schema Zod | Tên kiểu suy ra viết `camelCase` + `Schema`; kiểu suy ra mang đúng tên đó, bỏ `Schema` | `createLoanInputSchema` → `type CreateLoanInput = z.infer<typeof createLoanInputSchema>`; `loanResponseSchema` → `LoanResponse` |
 | Component React | `PascalCase` | `CheckoutCart`, `LoanDetailScreen` |
 | Màn hình (`screens/`) | `<Tên>Screen` | `CheckoutScreen` |
 | Template dùng chung | `<Tên>Layout` cho bố cục khu vực, `<Tên>PageTemplate` cho kiểu trang | `StaffLayout`, `ListPageTemplate` |
@@ -130,7 +134,9 @@ Phiếu mượn dùng `OPEN` chứ không dùng `ON_LOAN` dù nhãn tiếng Vi�
 - **Dùng export có tên** (`export function`, `export const`). Chỉ dùng `export default` ở nơi framework bắt buộc: `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, tệp cấu hình.
 - **Đường dẫn import:**
   - Trong một ứng dụng, import theo alias `@/` trỏ tới `src/` (ví dụ `@/features/loans`, `@/components/atoms/Button`); chỉ dùng đường dẫn tương đối cho tệp cùng thư mục hoặc thư mục con trực tiếp.
-  - Next.js hỗ trợ sẵn alias qua `paths` trong `tsconfig.json`. Với `apps/api`, ngoài `paths` còn cần công cụ đổi alias thành đường dẫn thật khi build NestJS và khi chạy kiểm thử; cấu hình trong #16.
+  - Next.js hỗ trợ sẵn alias qua `paths` trong `tsconfig.json`. Với `apps/api`, Nest CLI đổi alias thành đường dẫn tương đối khi build, Vitest đọc `paths` khi chạy kiểm thử (cấu hình trong #16).
+  - `packages/shared` không có alias (build bằng `tsc`, không đổi alias): import giữa các thư mục trong gói dùng đường dẫn tương đối, kể cả thư mục cha, ví dụ `../common/check-result.schema.js`.
+  - `apps/api` và `packages/shared` chạy ESM theo `nodenext`, nên đường dẫn import trỏ tới tệp của chính gói ghi đuôi `.js` (`@/database/sql-check.js`, `./problem.schema.js`). `apps/web` không ghi đuôi.
   - Gói dùng chung import theo tên gói `@bookshelf/shared`.
   - Module giao diện chỉ được import từ `index.ts` của module khác qua `@/features/<module>`, không import sâu vào bên trong (overview mục 6.3).
 - **Thứ tự import**, mỗi nhóm cách nhau một dòng trống: (1) thư viện có sẵn của Node.js, (2) thư viện bên ngoài, (3) `@bookshelf/shared`, (4) alias `@/`, (5) đường dẫn tương đối.
@@ -151,7 +157,7 @@ Phiếu mượn dùng `OPEN` chứ không dùng `ON_LOAN` dù nhãn tiếng Vi�
 |---|---|---|
 | Đường dẫn tài nguyên | `/api/<tài-nguyên-số-nhiều>`, nhiều từ thì `kebab-case` | `/api/loans`, `/api/loan-items`, `/api/members/{id}` |
 | Hành động không phải tạo, đọc, sửa, xóa | Động từ sau tài nguyên | `POST /api/loans/{id}/cancel`, `POST /api/loans/{id}/transfer` |
-| Người dùng đang đăng nhập và tài nguyên của họ | `GET /api/me` trả về tài khoản hiện tại và vai trò, `PATCH /api/me` sửa thông tin tài khoản; tài nguyên của người đó nằm dưới `/api/me/<tài-nguyên>`, tên tài nguyên theo bảng thuật ngữ | `GET /api/me`, `GET /api/me/loans`, `GET /api/me/member`, `PATCH /api/me/member` (hồ sơ độc giả); module xử lý theo overview mục 5.3 |
+| Người dùng đang đăng nhập và tài nguyên của họ | `GET /api/me` trả về tài khoản hiện tại và vai trò (chỉ đọc, US-01-09); tài nguyên của người đó nằm dưới `/api/me/<tài-nguyên>`, tên tài nguyên theo bảng thuật ngữ | `GET /api/me`, `GET /api/me/loans`, `GET /api/me/member`, `PATCH /api/me/member` (hồ sơ độc giả); module xử lý theo overview mục 5.3 |
 | Xác thực | Hành động dưới `/api/auth` | `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/activate` |
 | Tham số query | `camelCase` | `?pageSize=20&includeDiscontinued=true` |
 | Trường JSON | `camelCase` | `{ "memberCode": "M0001", "dueAt": "2026-12-13T16:59:59Z" }` |

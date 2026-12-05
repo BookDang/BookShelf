@@ -20,7 +20,7 @@ Closes #
 <!-- docs/project-status.md section 3.2. Tick each item or explain why it does not apply. -->
 
 - [ ] All acceptance criteria of the story or issue are met.
-- [ ] Every related Business Rule has at least one automated test (NFR-06-01).
+- [ ] Every related Business Rule has at least one automated test (NFR-06-01 requires it for BR-03, BR-05, BR-06; the project applies it to every rule).
 - [ ] Access is checked on the server (NFR-05-07); actions listed in NFR-05-08 are written to the audit log.
 - [ ] Code has been reviewed and CI passes.
 - [ ] Checked on the test environment.

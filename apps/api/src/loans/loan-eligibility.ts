@@ -1,7 +1,13 @@
-import type { LoanEligibility, Reason } from "@bookshelf/shared";
+import {
+  LOAN_ERROR_CODE,
+  type LoanEligibilityReason,
+  type LoanEligibilityResponse,
+  MEMBER_STATUS,
+  type MemberStatus,
+} from "@bookshelf/shared";
 
 type LoanEligibilityInput = {
-  memberStatus: "ACTIVE" | "SUSPENDED" | "EXPIRED";
+  memberStatus: MemberStatus;
   activeLoanCount: number;
   overdueLoanCount: number;
   maxActiveLoans: number;
@@ -16,15 +22,15 @@ export function checkLoanEligibility({
   overdueLoanCount,
   maxActiveLoans,
   requestedCopyCount = 1,
-}: LoanEligibilityInput): LoanEligibility {
+}: LoanEligibilityInput): LoanEligibilityResponse {
   const remainingLoans = Math.max(0, maxActiveLoans - activeLoanCount);
-  const reasons: Reason[] = [];
+  const reasons: LoanEligibilityReason[] = [];
 
-  if (memberStatus !== "ACTIVE") {
+  if (memberStatus !== MEMBER_STATUS.ACTIVE) {
     reasons.push({
-      code: "MEMBER_NOT_ACTIVE",
+      code: LOAN_ERROR_CODE.MEMBER_NOT_ACTIVE,
       message:
-        memberStatus === "SUSPENDED"
+        memberStatus === MEMBER_STATUS.SUSPENDED
           ? "Độc giả đang bị đình chỉ"
           : "Tư cách thành viên của độc giả đã hết hiệu lực",
     });
@@ -32,14 +38,14 @@ export function checkLoanEligibility({
 
   if (overdueLoanCount > 0) {
     reasons.push({
-      code: "MEMBER_HAS_OVERDUE_ITEMS",
+      code: LOAN_ERROR_CODE.MEMBER_HAS_OVERDUE_ITEMS,
       message: `Độc giả đang có ${overdueLoanCount} lượt mượn quá hạn`,
     });
   }
 
   if (requestedCopyCount > remainingLoans) {
     reasons.push({
-      code: "LOAN_LIMIT_EXCEEDED",
+      code: LOAN_ERROR_CODE.LOAN_LIMIT_EXCEEDED,
       message: `Độc giả còn được mượn tối đa ${remainingLoans} bản sách theo giới hạn hiện hành`,
     });
   }

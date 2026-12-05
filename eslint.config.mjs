@@ -4,6 +4,7 @@ import { builtinModules } from "node:module";
 import { join } from "node:path";
 
 import js from "@eslint/js";
+import pluginQuery from "@tanstack/eslint-plugin-query";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import prettier from "eslint-config-prettier/flat";
@@ -82,7 +83,7 @@ function listFeatures() {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 }
-function noDeepFeatureImports(ownFeature) {
+function noDeepFeatureImports(ownFeature, extraPatterns = []) {
   const group = ["@/features/*/**"];
   if (ownFeature) group.push(`!@/features/${ownFeature}/**`);
   return [
@@ -93,10 +94,23 @@ function noDeepFeatureImports(ownFeature) {
           group,
           message: "Import another feature only through its index: @/features/<module>.",
         },
+        ...extraPatterns,
       ],
     },
   ];
 }
+// ADR-0003 section 3: the SDK in features/<module>/api/ takes an HttpClient
+// from its caller, so the same code runs on the server and in the browser
+const SDK_HTTP_MESSAGE =
+  "The SDK takes an HttpClient from its caller; do not import serverHttp or browserHttp (ADR-0003 section 3).";
+const noHttpClientInSdk = [
+  { regex: "(^@|/)lib/api/http\\.(server|client)$", message: SDK_HTTP_MESSAGE },
+  {
+    regex: "(^@|/)lib/api(/index)?$",
+    importNames: ["browserHttp", "serverHttp"],
+    message: SDK_HTTP_MESSAGE,
+  },
+];
 
 export default defineConfig([
   globalIgnores(["**/node_modules/", "**/dist/", "**/.next/", "**/coverage/", "**/next-env.d.ts"]),
@@ -218,6 +232,8 @@ export default defineConfig([
   ...nextVitals
     .filter((config) => config.rules || config.plugins)
     .map((config) => ({ ...config, files: WEB_FILES })),
+  // TanStack Query rules (ADR-0003 section 1)
+  ...pluginQuery.configs["flat/recommended"].map((config) => ({ ...config, files: WEB_FILES })),
   {
     files: WEB_FILES,
     languageOptions: { globals: globals.browser },
@@ -225,10 +241,18 @@ export default defineConfig([
     rules: { "no-restricted-imports": noDeepFeatureImports() },
   },
   // A feature may import its own folders through @/features/<self>/...
-  ...listFeatures().map((feature) => ({
-    files: [`${FEATURES_DIR}/${feature}/**/*.{ts,tsx}`],
-    rules: { "no-restricted-imports": noDeepFeatureImports(feature) },
-  })),
+  // Its api/ folder keeps that rule and adds the SDK one (a later config
+  // replaces the options of no-restricted-imports, it does not merge them).
+  ...listFeatures().flatMap((feature) => [
+    {
+      files: [`${FEATURES_DIR}/${feature}/**/*.{ts,tsx}`],
+      rules: { "no-restricted-imports": noDeepFeatureImports(feature) },
+    },
+    {
+      files: [`${FEATURES_DIR}/${feature}/api/**/*.{ts,tsx}`],
+      rules: { "no-restricted-imports": noDeepFeatureImports(feature, noHttpClientInSdk) },
+    },
+  ]),
 
   prettier,
 ]);

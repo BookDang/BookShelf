@@ -1,6 +1,6 @@
 # ADR-0001: Bộ công nghệ cho MVP
 
-- **Trạng thái:** Đã chấp nhận
+- **Trạng thái:** Bị thay thế một phần bởi [ADR-0004](0004-nextjs-gateway.md): định tuyến của reverse proxy (`/api` → NestJS)
 - **Ngày:** 28/11/2026
 - **Issue:** #11
 

@@ -206,8 +206,9 @@ MVP sử dụng ba vai trò cố định (Quản trị viên, Thủ thư, Độc
 **Tiêu chí nghiệm thu:**
 
 - **AC1** — *Given* người dùng mở trang thông tin cá nhân, *When* trang được hiển thị, *Then* người dùng chỉ thấy thông tin của chính mình.
-- **AC2** — *Given* người dùng sửa một trường được phép chỉnh sửa (số điện thoại, địa chỉ), *When* lưu thay đổi, *Then* hệ thống cập nhật trường đó.
+- **AC2** — *Given* độc giả sửa một trường được phép chỉnh sửa trong hồ sơ độc giả (số điện thoại, địa chỉ), *When* lưu thay đổi, *Then* hệ thống cập nhật trường đó.
 - **AC3** — *Given* một trường không được phép tự chỉnh sửa (vai trò, email, mã thành viên, trạng thái thành viên), *When* người dùng xem trang, *Then* trường đó chỉ hiển thị ở dạng chỉ đọc.
+- **AC4** — *Given* người dùng là nhân viên (thủ thư, quản trị viên), *When* mở trang thông tin cá nhân, *Then* hệ thống hiển thị họ tên, email và vai trò ở dạng chỉ đọc; thông tin tài khoản nhân viên do quản trị viên cập nhật (US-01-06).
 
 #### US-01-10 — Cấu hình chính sách mượn trả
 

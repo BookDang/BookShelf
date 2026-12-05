@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loanEligibilitySchema } from "@bookshelf/shared";
+import { loanEligibilityResponseSchema } from "@bookshelf/shared";
 
 import { checkLoanEligibility } from "@/loans/loan-eligibility.js";
 
@@ -14,7 +14,7 @@ describe("checkLoanEligibility", () => {
 
   it("allows a preview and a cart that fills the remaining capacity", () => {
     const expected = { eligible: true, reasons: [], remainingLoans: 2 };
-    expect(loanEligibilitySchema.parse(checkLoanEligibility(member))).toEqual(expected);
+    expect(loanEligibilityResponseSchema.parse(checkLoanEligibility(member))).toEqual(expected);
     expect(checkLoanEligibility({ ...member, requestedCopyCount: 2 })).toEqual(expected);
   });
 
