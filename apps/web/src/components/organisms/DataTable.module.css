@@ -1,0 +1,61 @@
+.container {
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.column {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-weight: var(--font-weight-semibold);
+  text-align: start;
+  white-space: nowrap;
+  background: var(--color-surface-subtle);
+}
+
+.row {
+  outline: none;
+}
+
+.row:not(:last-child) .cell {
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.actionable .row[data-hovered] {
+  background: var(--color-surface-subtle);
+  cursor: pointer;
+}
+
+.row[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.cell {
+  padding: var(--space-2) var(--space-3);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.cell[data-focus-visible],
+.column[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.end {
+  text-align: end;
+}
+
+.empty {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--color-text-muted);
+}
