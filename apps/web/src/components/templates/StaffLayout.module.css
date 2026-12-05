@@ -1,0 +1,27 @@
+.layout {
+  display: grid;
+  grid-template-areas:
+    "header header"
+    "sidebar main";
+  grid-template-rows: auto 1fr;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-width: var(--layout-staff-min-width);
+  min-height: 100vh;
+}
+
+.header {
+  grid-area: header;
+}
+
+.sidebar {
+  grid-area: sidebar;
+  border-inline-end: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.main {
+  grid-area: main;
+  padding: var(--space-6) var(--space-8);
+  outline: none;
+  background: var(--color-surface-subtle);
+}
