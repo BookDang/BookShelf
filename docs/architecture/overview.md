@@ -710,11 +710,11 @@ Outbox lấy việc bằng `SELECT … FOR UPDATE SKIP LOCKED`; tác vụ theo l
 
 | Môi trường | Nơi chạy | Cách chạy | Email |
 |---|---|---|---|
-| Phát triển | Máy của thành viên | Docker Compose chạy PostgreSQL 18 và Mailpit; web và api chạy bằng pnpm để tự tải lại | Mailpit hứng email, không gửi ra ngoài |
+| Phát triển | Máy của thành viên | Docker Compose chạy PostgreSQL 18 và Mailpit; web và api chạy bằng pnpm để tự tải lại. Profile `full` chạy thêm nginx → web → api đã build trong container, bố trí như VPS, để kiểm tra toàn chuỗi | Mailpit hứng email, không gửi ra ngoài |
 | Kiểm thử | VPS | Cài trực tiếp như môi trường thật (ADR-0001) | Dịch vụ email thật, chỉ gửi tới địa chỉ của nhóm |
 | Thật | VPS | Cài trực tiếp: nginx, Node.js, PostgreSQL, trình quản lý tiến trình | Dịch vụ email thật |
 
-Chi tiết Docker Compose trong #17; trình quản lý tiến trình (systemd hoặc PM2) và việc dùng chung hay tách VPS cho môi trường kiểm thử trong #18.
+Cách dựng môi trường phát triển: [docs/development/local-setup.md](../development/local-setup.md) (#17); trình quản lý tiến trình (systemd hoặc PM2) và việc dùng chung hay tách VPS cho môi trường kiểm thử trong #18.
 
 ### 13.2. Sơ đồ triển khai
 

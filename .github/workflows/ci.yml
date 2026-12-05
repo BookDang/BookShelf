@@ -66,16 +66,13 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Accounts and rights: docs/architecture/database.md section 6
+      # Accounts and rights (docs/architecture/database.md section 6), from the
+      # file shared with the Docker database and the VPS
       - name: Prepare database
         run: |
           psql -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE bookshelf_migrator LOGIN PASSWORD 'migrator'" \
-            -c "CREATE ROLE bookshelf_app LOGIN PASSWORD 'app'" \
-            -c "CREATE DATABASE bookshelf OWNER bookshelf_migrator"
-          psql -v ON_ERROR_STOP=1 -d bookshelf \
-            -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC" \
-            -c "GRANT USAGE ON SCHEMA public TO bookshelf_app"
+            -v migrator_password=migrator -v app_password=app \
+            -f infra/database/create-database.sql
           test "$(psql -tA -c "SELECT count(*) FROM pg_available_extensions WHERE name IN ('unaccent', 'pg_trgm')")" = 2
 
       # Run, revert and run again so the latest down() is checked too

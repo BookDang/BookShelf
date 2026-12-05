@@ -1,0 +1,17 @@
+# The image installs and builds everything itself (infra/docker/app.Dockerfile)
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Local settings and secrets never go into an image (NFR-05-12)
+**/.env
+**/.env.*
+!**/.env.example
+
+.git
+.idea
+.vscode
+*.log
