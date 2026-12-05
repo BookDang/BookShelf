@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { QueryProvider } from "@/lib/query/QueryProvider";
+import { ReactAriaProvider } from "@/lib/react-aria/ReactAriaProvider";
 
 export const metadata: Metadata = {
   title: "BookShelf",
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="vi">
       <body>
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <ReactAriaProvider>{children}</ReactAriaProvider>
+        </QueryProvider>
       </body>
     </html>
   );
