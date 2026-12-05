@@ -291,7 +291,7 @@ return (
 
 - Câu chung của giao diện nằm trong `error-messages.ts` (`ERROR_MESSAGES`, `GENERIC_ERROR_MESSAGE`). Màn hình truyền `messages` để dùng câu riêng cho mã nghiệp vụ của module; câu đó được ưu tiên trước câu chung và `detail` của API.
 - Lỗi không phải `ApiError` (lỗi lập trình) hiện câu chung kèm nút thử lại.
-- Component hiển thị (thông báo nổi, trạng thái lỗi, lỗi cạnh trường qua `FormField`, `error.tsx`, `not-found.tsx`) thuộc khung giao diện #19 và dùng `presentError`.
+- Component hiển thị thuộc khung giao diện #19 và dùng `presentError`: thông báo nổi `showErrorToast` (organism `Toaster`, cho thao tác thất bại mà màn hình không có chỗ hiện lỗi), trạng thái lỗi `ErrorState` (nút thử lại, tải lại, đăng nhập lại), lỗi cạnh trường qua `FormField`, `error.tsx`, `not-found.tsx`, trang không có quyền.
 
 Cuộn vô hạn: dùng `useInfiniteQuery`, `getNextPageParam` trả `nextCursor`; dừng khi `nextCursor` là `null`; đổi điều kiện lọc là đổi khóa truy vấn, nên tải lại từ đầu (mục 3.1).
 

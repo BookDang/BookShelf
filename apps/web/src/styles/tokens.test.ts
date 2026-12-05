@@ -52,6 +52,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["color-info", "color-info-surface"],
   ["color-neutral", "color-neutral-surface"],
   ["color-text", "color-danger-surface"],
+  ["color-text", "color-info-surface"],
+  ["color-text", "color-success-surface"],
 ];
 
 // Borders of inputs and the focus ring must stand out from the page
