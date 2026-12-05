@@ -56,6 +56,9 @@ const namingConvention = [
 const NEXT_DEFAULT_EXPORT_FILES = [
   "apps/web/src/app/**/{page,layout,template,default,loading,error,global-error,not-found}.tsx",
   "**/*.config.{ts,mjs}",
+  // Storybook reads the default export of its config and of every story file
+  "apps/web/.storybook/*.ts",
+  "apps/web/src/**/*.stories.tsx",
 ];
 const noEnum = {
   selector: "TSEnumDeclaration",
@@ -113,7 +116,14 @@ const noHttpClientInSdk = [
 ];
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/", "**/dist/", "**/.next/", "**/coverage/", "**/next-env.d.ts"]),
+  globalIgnores([
+    "**/node_modules/",
+    "**/dist/",
+    "**/.next/",
+    "**/coverage/",
+    "**/next-env.d.ts",
+    "**/storybook-static/",
+  ]),
 
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -184,6 +194,11 @@ export default defineConfig([
       ],
       "check-file/folder-naming-convention": ["error", { "**/": "KEBAB_CASE" }],
     },
+  },
+  {
+    // Storybook looks for its config in a folder with this fixed name
+    files: ["apps/web/.storybook/*.ts"],
+    rules: { "check-file/folder-naming-convention": "off" },
   },
   {
     // React components: PascalCase.tsx, named like the exported component

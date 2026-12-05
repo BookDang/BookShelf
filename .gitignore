@@ -11,6 +11,7 @@ next-env.d.ts
 
 # Tests
 coverage/
+storybook-static/
 
 # Environment files: only .env.example is committed
 .env
