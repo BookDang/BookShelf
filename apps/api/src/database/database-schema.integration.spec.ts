@@ -1,16 +1,15 @@
 import { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { createDatabaseOptions } from "@/database/database-options.js";
+import { describeWithDatabase } from "@/testing/integration.js";
 
 // Checks the migrated schema through the app account, as the app sees it. CI
 // migrates an empty PostgreSQL first; locally this needs apps/api/.env and the
-// database from #17, otherwise the suite is skipped.
-loadLocalEnvFile();
-const url = process.env.DATABASE_URL ?? "";
+// database from #17 (docs/testing/test-plan.md section 3.2).
 const PERMISSION_DENIED = { driverError: { code: "42501" } };
 
-describe.skipIf(url === "")("migrated database, as bookshelf_app", () => {
+describeWithDatabase("migrated database, as bookshelf_app", (url) => {
   let dataSource: DataSource;
 
   beforeAll(async () => {
@@ -61,11 +60,3 @@ describe.skipIf(url === "")("migrated database, as bookshelf_app", () => {
     );
   });
 });
-
-function loadLocalEnvFile(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // No .env file: rely on the environment (CI)
-  }
-}
