@@ -578,7 +578,7 @@ GRANT USAGE ON SCHEMA public TO bookshelf_app;
 
 | Môi trường | Ai tạo | Issue |
 |---|---|---|
-| Máy phát triển | Script khởi tạo của container PostgreSQL (`infra/docker/postgres-init.sh`) | #17 |
+| Máy phát triển | Script khởi tạo của container PostgreSQL (`infra/docker/postgres-init.sh`); mật khẩu đọc từ OpenBao qua Compose secret ([local-setup.md](../development/local-setup.md) mục 4) | #17 |
 | CI | Bước chuẩn bị trong workflow, trước khi chạy migration | #33 |
 | Môi trường kiểm thử và môi trường thật trên VPS | Script cài đặt | #18 |
 

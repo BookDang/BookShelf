@@ -20,6 +20,8 @@ playwright-report/
 .env
 .env.*
 !.env.example
+# Secret files that compose.yaml reads back from OpenBao
+.secrets/
 
 # Logs and OS files
 *.log

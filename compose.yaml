@@ -1,12 +1,21 @@
 # Development only (ADR-0001). How to use it: docs/development/local-setup.md
 #
-#   docker compose up -d                 PostgreSQL 18 and Mailpit; run the apps with `pnpm dev`
+#   docker compose up -d                 PostgreSQL 18, Mailpit and OpenBao; run the apps with `pnpm dev`
 #   docker compose --profile full up -d --build
 #                                        also nginx -> web -> api, laid out like the VPS
 #
 # Passwords below are throwaway defaults for a developer machine. Override
 # them in a root .env file (see .env.example); real ones never live here.
 name: bookshelf
+
+# Database passwords for the postgres service, read from OpenBao.
+# secrets-init writes one file per password into this folder (gitignored);
+# postgres sees it as /run/secrets/database/. The source is a folder, not a
+# file: Compose would create a missing file path as an empty folder before
+# secrets-init could write it.
+secrets:
+  database:
+    file: ./.secrets/database
 
 # One image for migrate, api and web. Only migrate builds it; the others reuse
 # it and never pull it, since it exists on this machine only.
@@ -16,13 +25,63 @@ x-app: &app
   profiles: [full]
 
 services:
+  # Secret store, simulated: dev mode keeps everything in memory and unseals
+  # itself, so it starts empty each time. Web UI: http://localhost:8200
+  # (sign in with the token below)
+  openbao:
+    image: openbao/openbao:2.7.3
+    command:
+      - server
+      - -dev
+      - -dev-listen-address=0.0.0.0:8200
+      - -dev-root-token-id=${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  # Runs once, then exits. Stands in for two people: an administrator who
+  # stores the passwords in OpenBao, and a deploy step that reads them back
+  # into files for the containers that need them.
+  secrets-init:
+    image: openbao/openbao:2.7.3
+    entrypoint: ["/bin/sh", "-euc"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN:-dev-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      BOOKSHELF_MIGRATOR_PASSWORD: ${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}
+      BOOKSHELF_APP_PASSWORD: ${BOOKSHELF_APP_PASSWORD:-app}
+    command:
+      - |
+        bao kv put -mount=secret bookshelf/database \
+          postgres_password="$$POSTGRES_PASSWORD" \
+          migrator_password="$$BOOKSHELF_MIGRATOR_PASSWORD" \
+          app_password="$$BOOKSHELF_APP_PASSWORD" > /dev/null
+        # Readable by every user: postgres reads the files as its own user,
+        # not as the openbao user that writes them
+        umask 022
+        for field in postgres_password migrator_password app_password; do
+          bao kv get -mount=secret -field="$$field" bookshelf/database > "/out/$$field"
+        done
+        echo "Wrote secret/bookshelf/database to .secrets/database/"
+    volumes:
+      - ./.secrets/database:/out
+    depends_on:
+      openbao:
+        condition: service_healthy
+
   postgres:
     # Same major version as the VPS (ADR-0001)
     image: postgres:18
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      BOOKSHELF_MIGRATOR_PASSWORD: ${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}
-      BOOKSHELF_APP_PASSWORD: ${BOOKSHELF_APP_PASSWORD:-app}
+      # The image reads the superuser password from this file
+      POSTGRES_PASSWORD_FILE: /run/secrets/database/postgres_password
+    secrets:
+      - database
     ports:
       # For `pnpm dev` and database tools on this machine only
       - "127.0.0.1:5432:5432"
@@ -37,6 +96,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
 
   # Catches every email the API sends; nothing leaves the machine (ADR-0001)
   mailpit:
@@ -55,6 +117,8 @@ services:
     working_dir: /repo/apps/api
     command: ["./node_modules/.bin/typeorm", "-d", "dist/database/data-source.js", "migration:run"]
     environment:
+      # The apps still take passwords from environment variables, not from
+      # OpenBao; same .env values as secrets-init, so they match
       DATABASE_MIGRATOR_URL: postgres://bookshelf_migrator:${BOOKSHELF_MIGRATOR_PASSWORD:-migrator}@postgres:5432/bookshelf
     depends_on:
       postgres:
