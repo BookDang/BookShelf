@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DataSource } from "typeorm";
 
 import { createDatabaseOptions } from "@/database/database-options.js";
+import { resolveDatabaseUrl } from "@/database/database-url.js";
 
 loadLocalEnvFile();
 
@@ -17,7 +18,9 @@ if (!url) {
 
 export const dataSource = new DataSource({
   // Migrations run as bookshelf_migrator, the schema owner (database.md section 6)
-  ...createDatabaseOptions(url),
+  ...createDatabaseOptions(
+    resolveDatabaseUrl(url, process.env.DATABASE_MIGRATOR_PASSWORD_FILE, "DATABASE_MIGRATOR_URL"),
+  ),
   entities: [toGlob(import.meta.dirname, "..", "**", "*.entity.js")],
   migrations: [toGlob(import.meta.dirname, "migrations", "*.js")],
 });
