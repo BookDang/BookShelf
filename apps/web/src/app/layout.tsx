@@ -7,7 +7,7 @@ import { QueryProvider } from "@/lib/query/QueryProvider";
 import { ReactAriaProvider } from "@/lib/react-aria/ReactAriaProvider";
 
 export const metadata: Metadata = {
-  title: "BookShelf",
+  title: { default: "BookShelf", template: "%s · BookShelf" },
   description: "Hệ thống quản lý thư viện",
 };
 
