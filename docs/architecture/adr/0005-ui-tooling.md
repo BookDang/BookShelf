@@ -39,7 +39,7 @@
 
 ### 3. Form: React Hook Form với schema Zod dùng chung
 
-- Form dùng `useForm({ resolver: zodResolver(schema) })` với schema trong `packages/shared`, nên kiểm tra ở trình duyệt và ở API cùng một quy tắc và cùng câu tiếng Việt (`toFieldErrors`).
+- Form dùng `useForm({ resolver: sharedSchemaResolver(schema) })` (`lib/forms/`) với schema trong `packages/shared`. Resolver đọc lỗi của Zod qua `toFieldErrors`, đúng hàm API dùng cho `errors[]`, nên kiểm tra ở trình duyệt và ở API cùng một quy tắc và cùng câu tiếng Việt (`zodResolver` có sẵn sẽ hiện câu tiếng Anh của Zod).
 - Khi API trả lỗi, hook của form gọi `presentError` rồi `setError` cho từng trường trong `fieldErrors`; câu chung hiện phía trên form.
 - Molecule `FormField` nhận nhãn, ô nhập và thông báo lỗi, không biết form đến từ thư viện nào.
 
@@ -48,7 +48,7 @@
 - Story đặt cạnh component (`Button.stories.tsx`), nhóm theo cấp: `Atoms/`, `Molecules/`, `Organisms/`, `Templates/`.
 - Mỗi component có ít nhất các story: bình thường, lỗi (nếu có trạng thái lỗi), nội dung dài.
 - `@storybook/addon-a11y` chạy axe trên từng story và báo lỗi tương phản, thiếu nhãn, sai vai trò ARIA.
-- CI cũng chạy axe trên mọi story trong `components/` (`components/stories-a11y.test.ts`, Vitest trên `happy-dom`): story có lỗi khả năng tiếp cận làm CI đỏ. Riêng tương phản màu cần bố cục của trình duyệt thật nên do `styles/tokens.test.ts` kiểm tra.
+- CI cũng chạy axe trên mọi story, kể cả story của module (`src/stories-a11y.test.ts`, Vitest trên `happy-dom`): story có lỗi khả năng tiếp cận làm CI đỏ. Riêng tương phản màu cần bố cục của trình duyệt thật nên do `styles/tokens.test.ts` kiểm tra.
 - Chạy bằng `pnpm --filter @bookshelf/web storybook`; không triển khai Storybook lên VPS.
 
 ### 5. Kiểm thử component
