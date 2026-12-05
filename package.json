@@ -11,6 +11,9 @@
     "lint": "eslint .",
     "typecheck": "pnpm --recursive run typecheck",
     "test": "pnpm --recursive run test",
+    "test:coverage": "pnpm --filter @bookshelf/api test:coverage",
+    "test:e2e": "pnpm --filter @bookshelf/e2e e2e",
+    "test:rules": "node scripts/report-rule-tests.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

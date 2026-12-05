@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 # esbuild ships its binary as an optional dependency per platform, so its
 # install script is not needed; packages may not run install scripts unless
 # listed here (pnpm default)

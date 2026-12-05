@@ -48,7 +48,7 @@ pnpm dev
 
 - http://localhost:3000/api/health trả `{"status":"OK","database":"OK"}`: trình duyệt → tầng chuyển tiếp `/api` của Next.js → NestJS → PostgreSQL (NFR-09-03).
 - http://localhost:8025: hộp thư Mailpit, nơi hiện mọi email api gửi đi. Không email nào ra khỏi máy.
-- `pnpm test`: kiểm thử của cả ba gói; kiểm thử cần cơ sở dữ liệu chạy được vì PostgreSQL đang chạy.
+- `pnpm test`: kiểm thử của cả ba gói; kiểm thử tích hợp (`*.integration.spec.ts`) chạy được vì PostgreSQL đang chạy. Các lệnh kiểm thử khác: [Kế hoạch kiểm thử](../testing/test-plan.md) mục 7.
 
 ## 3. Cách chạy đầy đủ
 
@@ -69,6 +69,7 @@ docker compose --profile full up -d --build
 | Xem trạng thái | `docker compose ps` |
 | Xem log | `docker compose logs -f postgres` (hoặc `api`, `web`, `migrate` với `--profile full`) |
 | Mở psql | `docker compose exec postgres psql -U postgres -d bookshelf` |
+| Chạy kiểm thử đầu-cuối | Cài trình duyệt một lần: `pnpm --filter @bookshelf/e2e exec playwright install chromium`; rồi `pnpm build` và `pnpm test:e2e` (tự chạy api và web đã build; nếu `pnpm dev` đang chạy, Playwright dùng luôn web và api đó) |
 | Xem thư viện component (Storybook) | `pnpm --filter @bookshelf/web storybook`, mở http://localhost:6006 |
 | Dừng, giữ dữ liệu | `docker compose down` |
 | Xóa sạch cơ sở dữ liệu và tạo lại từ đầu | `docker compose down -v`, rồi `docker compose up -d` và chạy lại migration |

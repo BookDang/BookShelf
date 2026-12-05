@@ -67,7 +67,7 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 | Tệp schema Zod (`shared`) | `<đối-tượng>.schema.ts` | `loan.schema.ts` |
 | Tệp kiểu dữ liệu (`shared`) | `<đối-tượng>.types.ts` | `loan.types.ts` |
 | Tệp hằng số (`shared`) | `<đối-tượng>.constants.ts` | `loan.constants.ts` |
-| Tệp kiểm thử | API: `<tệp>.spec.ts` (mặc định của NestJS); web và `shared`: `<tệp>.test.ts` hoặc `.test.tsx`; đặt cạnh tệp được kiểm thử | `loans.service.spec.ts`, `useCheckout.test.ts` |
+| Tệp kiểm thử | API: `<tệp>.spec.ts` (mặc định của NestJS), kiểm thử tích hợp cần PostgreSQL: `<tệp>.integration.spec.ts`; web và `shared`: `<tệp>.test.ts` hoặc `.test.tsx`; đặt cạnh tệp được kiểm thử. Đầu-cuối: `e2e/tests/<luồng>.spec.ts`. Tên kiểm thử ghi mã tiêu chí nghiệm thu hoặc Business Rule ([Kế hoạch kiểm thử](../testing/test-plan.md) mục 5) | `loans.service.spec.ts`, `loans.integration.spec.ts`, `useCheckout.test.ts`, `sign-in.spec.ts` |
 | Tệp câu chuyện thư viện mẫu | `<Component>.stories.tsx` (Storybook — ADR-0005) | `Button.stories.tsx` |
 | Tệp style của component | `<Component>.module.css` cạnh component, chỉ dùng biến trong `styles/tokens.css` (ADR-0005) | `Button.module.css` |
 
@@ -254,6 +254,7 @@ Lý do không trả entity trực tiếp: tránh lộ dữ liệu nhạy cảm (
 | Luật ESLint: `@typescript-eslint/naming-convention`, đặt tên tệp, thứ tự import, cấm `enum`, cấm `any`, cấm import sâu vào module khác; cấu hình Prettier | #16 | CI chạy trên mọi PR |
 | Đặt tên component, cấu trúc thư mục giao diện; luật ESLint: component chỉ import cùng cấp hoặc cấp thấp hơn, `components/` không import `features/`, chỉ `components/` import `react-aria-components` (overview mục 6.4, ADR-0005) | #19 | CI chạy trên mọi PR; review, thư viện mẫu |
 | Khả năng tiếp cận của component: mọi story qua axe (`src/stories-a11y.test.ts`), tương phản màu (`styles/tokens.test.ts`) | #19 | CI chạy trên mọi PR |
+| Mã Business Rule trong tên kiểm thử (`BR-xx-yy:`) | #20 | `pnpm test:rules`; CI kiểm tra BR-03, BR-05, BR-06 từ cuối Sprint 5 ([Kế hoạch kiểm thử](../testing/test-plan.md) mục 5.2) |
 | Các quy tắc chưa kiểm tra tự động (bảng thuật ngữ, ý nghĩa của tên, chú thích) | Mọi PR | Người review |
 
 Khi cần thay đổi quy ước, sửa tài liệu này trong một PR riêng trước, rồi mới áp dụng vào mã.

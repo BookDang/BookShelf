@@ -18,7 +18,7 @@ describe("checkLoanEligibility", () => {
     expect(checkLoanEligibility({ ...member, requestedCopyCount: 2 })).toEqual(expected);
   });
 
-  it("rejects a cart larger than the remaining capacity", () => {
+  it("BR-05-05: rejects a cart larger than the remaining capacity", () => {
     expect(checkLoanEligibility({ ...member, requestedCopyCount: 3 })).toMatchObject({
       eligible: false,
       remainingLoans: 2,

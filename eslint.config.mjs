@@ -151,6 +151,8 @@ export default defineConfig([
     "**/coverage/",
     "**/next-env.d.ts",
     "**/storybook-static/",
+    "**/test-results/",
+    "**/playwright-report/",
   ]),
 
   js.configs.recommended,
