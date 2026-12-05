@@ -291,7 +291,7 @@ return (
 
 - Câu chung của giao diện nằm trong `error-messages.ts` (`ERROR_MESSAGES`, `GENERIC_ERROR_MESSAGE`). Màn hình truyền `messages` để dùng câu riêng cho mã nghiệp vụ của module; câu đó được ưu tiên trước câu chung và `detail` của API.
 - Lỗi không phải `ApiError` (lỗi lập trình) hiện câu chung kèm nút thử lại.
-- Component hiển thị (thông báo nổi, trạng thái lỗi, lỗi cạnh trường qua `FormField`, `error.tsx`, `not-found.tsx`) thuộc khung giao diện #19 và dùng `presentError`.
+- Component hiển thị thuộc khung giao diện #19 và dùng `presentError`: thông báo nổi `showErrorToast` (organism `Toaster`, cho thao tác thất bại mà màn hình không có chỗ hiện lỗi), trạng thái lỗi `ErrorState` (nút thử lại, tải lại, đăng nhập lại), lỗi cạnh trường qua `FormField`, `error.tsx`, `not-found.tsx`, trang không có quyền.
 
 Cuộn vô hạn: dùng `useInfiniteQuery`, `getNextPageParam` trả `nextCursor`; dừng khi `nextCursor` là `null`; đổi điều kiện lọc là đổi khóa truy vấn, nên tải lại từ đầu (mục 3.1).
 
@@ -346,7 +346,8 @@ try {
 | SDK theo module, mã lỗi nghiệp vụ có kiểu (mục 11.6): `isApiErrorCode`, luật ESLint cho `features/*/api/`, schema lý do có kiểu, module mẫu `features/loans/api/` | `apps/web/src/lib/api/`, `apps/web/src/features/<module>/api/`, `packages/shared/src/<module>/`, `eslint.config.mjs` | #47 |
 | TanStack Query: `QueryClient` cho trình duyệt và máy chủ, quy tắc thử lại, xử lý chung 401, `QueryProvider`, đọc trước ở Server Component rồi hydrate (mục 11.3, 11.4); `ApiError.path` và `isSessionExpired` | `apps/web/src/lib/query/`, `apps/web/src/lib/api/`, `apps/web/src/app/layout.tsx` | #48 |
 | Hiển thị lỗi (mục 11.5): `presentError`, câu thông báo chung | `apps/web/src/lib/errors/` | #49 |
-| Component hiển thị lỗi, `error.tsx`, `not-found.tsx`, lỗi cạnh trường | `apps/web/src/components/`, `apps/web/src/app/` | #19 |
+| Component hiển thị lỗi (`ErrorState`, `FormField`), `error.tsx`, `not-found.tsx`, trang không có quyền, lỗi của API cạnh trường trong form đăng nhập | `apps/web/src/components/`, `apps/web/src/app/`, `apps/web/src/features/auth/` | #19 (#58, #59) |
+| Schema đăng nhập và người dùng hiện tại (`loginRequestSchema`, `currentUserSchema`), tên cookie phiên; SDK `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me` phía giao diện | `packages/shared/src/auth/`, `apps/web/src/features/auth/api/` | #59 (API: Sprint 1) |
 | Xác thực, kiểm tra `Origin`, giới hạn đăng nhập sai | `auth`, `common` | Sprint 1 |
 | `Idempotency-Key` | `common` (`IdempotencyService`) | Sprint 4 |
 | Mã nghiệp vụ của từng module | `packages/shared/src/<module>/` | Khi hiện thực nghiệp vụ |

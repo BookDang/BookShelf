@@ -56,6 +56,9 @@ const namingConvention = [
 const NEXT_DEFAULT_EXPORT_FILES = [
   "apps/web/src/app/**/{page,layout,template,default,loading,error,global-error,not-found}.tsx",
   "**/*.config.{ts,mjs}",
+  // Storybook reads the default export of its config and of every story file
+  "apps/web/.storybook/*.ts",
+  "apps/web/src/**/*.stories.tsx",
 ];
 const noEnum = {
   selector: "TSEnumDeclaration",
@@ -83,7 +86,14 @@ function listFeatures() {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 }
-function noDeepFeatureImports(ownFeature, extraPatterns = []) {
+// ADR-0005 section 1: screens and modules use the shared components, so only
+// components/ (and the provider in lib/react-aria/) import React Aria
+const noReactAria = {
+  group: ["react-aria-components", "react-aria-components/*"],
+  message:
+    "Use the components in @/components; only components/ imports React Aria (ADR-0005 section 1).",
+};
+function noDeepFeatureImports(ownFeature, extraPatterns = [noReactAria]) {
   const group = ["@/features/*/**"];
   if (ownFeature) group.push(`!@/features/${ownFeature}/**`);
   return [
@@ -99,6 +109,27 @@ function noDeepFeatureImports(ownFeature, extraPatterns = []) {
     },
   ];
 }
+
+// Overview 6.4, rule 1: a shared component imports only from its own level or
+// a lower one, and never from features/
+const COMPONENT_LEVELS = ["atoms", "molecules", "organisms", "templates"];
+function componentImports(level) {
+  const higher = COMPONENT_LEVELS.slice(COMPONENT_LEVELS.indexOf(level) + 1);
+  const patterns = [
+    {
+      group: ["@/features", "@/features/**"],
+      message: "Shared components do not import from features/ (overview 6.4, rule 1).",
+    },
+  ];
+  if (higher.length > 0) {
+    patterns.push({
+      regex: `^(@/components/|\\.\\./)(${higher.join("|")})(/|$)`,
+      message:
+        "A component imports only from its own Atomic Design level or a lower one (overview 6.4, rule 1).",
+    });
+  }
+  return ["error", { patterns }];
+}
 // ADR-0003 section 3: the SDK in features/<module>/api/ takes an HttpClient
 // from its caller, so the same code runs on the server and in the browser
 const SDK_HTTP_MESSAGE =
@@ -113,7 +144,14 @@ const noHttpClientInSdk = [
 ];
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/", "**/dist/", "**/.next/", "**/coverage/", "**/next-env.d.ts"]),
+  globalIgnores([
+    "**/node_modules/",
+    "**/dist/",
+    "**/.next/",
+    "**/coverage/",
+    "**/next-env.d.ts",
+    "**/storybook-static/",
+  ]),
 
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -186,6 +224,11 @@ export default defineConfig([
     },
   },
   {
+    // Storybook looks for its config in a folder with this fixed name
+    files: ["apps/web/.storybook/*.ts"],
+    rules: { "check-file/folder-naming-convention": "off" },
+  },
+  {
     // React components: PascalCase.tsx, named like the exported component
     files: ["apps/web/src/**/*.tsx"],
     ignores: ["apps/web/src/app/**"],
@@ -250,9 +293,19 @@ export default defineConfig([
     },
     {
       files: [`${FEATURES_DIR}/${feature}/api/**/*.{ts,tsx}`],
-      rules: { "no-restricted-imports": noDeepFeatureImports(feature, noHttpClientInSdk) },
+      rules: {
+        "no-restricted-imports": noDeepFeatureImports(feature, [noReactAria, ...noHttpClientInSdk]),
+      },
     },
   ]),
+  ...COMPONENT_LEVELS.map((level) => ({
+    files: [`apps/web/src/components/${level}/**/*.{ts,tsx}`],
+    rules: { "no-restricted-imports": componentImports(level) },
+  })),
+  {
+    files: ["apps/web/src/lib/react-aria/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": noDeepFeatureImports(undefined, []) },
+  },
 
   prettier,
 ]);

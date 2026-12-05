@@ -66,6 +66,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Stories and the Storybook config must keep compiling (ADR-0005)
+      - name: Storybook
+        run: pnpm --filter @bookshelf/web build-storybook
+
       # Accounts and rights (docs/architecture/database.md section 6), from the
       # file shared with the Docker database and the VPS
       - name: Prepare database

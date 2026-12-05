@@ -1,0 +1,30 @@
+.sidebar {
+  padding: var(--space-4) var(--space-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item > a {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+.item > a[aria-current="page"] {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-info);
+  background: var(--color-info-surface);
+  box-shadow: inset 3px 0 0 var(--color-info);
+}
+
+.label {
+  overflow-wrap: anywhere;
+}

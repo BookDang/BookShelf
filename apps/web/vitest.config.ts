@@ -15,5 +15,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
+    // Component tests choose happy-dom in their first line (ADR-0005 section 5)
+    setupFiles: ["./vitest.setup.ts"],
   },
 });

@@ -3,16 +3,18 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { STATUS_CODES } from "node:http";
 
-import { isRequestId, PROBLEM_CONTENT_TYPE, type ProblemDetails } from "@bookshelf/shared";
+import {
+  isRequestId,
+  PROBLEM_CONTENT_TYPE,
+  type ProblemDetails,
+  SESSION_COOKIE_NAME,
+} from "@bookshelf/shared";
 
 import { REQUEST_TIMEOUT_MS } from "./http-core";
 
 // Server-side settings shared by serverHttp and the /api gateway (ADR-0004
 // section 2): address, path check, cookie filter, request id, timeout. Never
 // imported by browser code.
-
-// Name of the session cookie set by NestJS on sign-in (overview section 9.1)
-export const SESSION_COOKIE_NAME = "sid";
 
 // How long Next.js waits for NestJS; the same value as browserHttp
 export const UPSTREAM_TIMEOUT_MS = REQUEST_TIMEOUT_MS;

@@ -68,7 +68,8 @@ Từ viết tắt được phép: `id`, `api`, `url`, `isbn`, `smtp`, `db`. Từ
 | Tệp kiểu dữ liệu (`shared`) | `<đối-tượng>.types.ts` | `loan.types.ts` |
 | Tệp hằng số (`shared`) | `<đối-tượng>.constants.ts` | `loan.constants.ts` |
 | Tệp kiểm thử | API: `<tệp>.spec.ts` (mặc định của NestJS); web và `shared`: `<tệp>.test.ts` hoặc `.test.tsx`; đặt cạnh tệp được kiểm thử | `loans.service.spec.ts`, `useCheckout.test.ts` |
-| Tệp câu chuyện thư viện mẫu | `<Component>.stories.tsx` (nếu #19 chọn Storybook) | `Button.stories.tsx` |
+| Tệp câu chuyện thư viện mẫu | `<Component>.stories.tsx` (Storybook — ADR-0005) | `Button.stories.tsx` |
+| Tệp style của component | `<Component>.module.css` cạnh component, chỉ dùng biến trong `styles/tokens.css` (ADR-0005) | `Button.module.css` |
 
 ## 4. Mã TypeScript
 
@@ -131,7 +132,7 @@ Phiếu mượn dùng `OPEN` chứ không dùng `ON_LOAN` dù nhãn tiếng Vi�
 
 ### 4.4. Import và export
 
-- **Dùng export có tên** (`export function`, `export const`). Chỉ dùng `export default` ở nơi framework bắt buộc: `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, tệp cấu hình.
+- **Dùng export có tên** (`export function`, `export const`). Chỉ dùng `export default` ở nơi framework bắt buộc: `page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, tệp cấu hình, tệp story `*.stories.tsx` và cấu hình trong `.storybook/` (ADR-0005).
 - **Đường dẫn import:**
   - Trong một ứng dụng, import theo alias `@/` trỏ tới `src/` (ví dụ `@/features/loans`, `@/components/atoms/Button`); chỉ dùng đường dẫn tương đối cho tệp cùng thư mục hoặc thư mục con trực tiếp.
   - Next.js hỗ trợ sẵn alias qua `paths` trong `tsconfig.json`. Với `apps/api`, Nest CLI đổi alias thành đường dẫn tương đối khi build, Vitest đọc `paths` khi chạy kiểm thử (cấu hình trong #16).
@@ -251,7 +252,8 @@ Lý do không trả entity trực tiếp: tránh lộ dữ liệu nhạy cảm (
 | Ánh xạ entity sang response (`*.mapper.ts`), khai báo tên cột tường minh | Mọi PR có entity hoặc API | Người review: không có entity nào được trả trực tiếp; mỗi tên cột khai báo tay có chú thích lý do |
 | Đường dẫn API, trường JSON, mã lỗi | #15 | Kiểm thử tích hợp API, review |
 | Luật ESLint: `@typescript-eslint/naming-convention`, đặt tên tệp, thứ tự import, cấm `enum`, cấm `any`, cấm import sâu vào module khác; cấu hình Prettier | #16 | CI chạy trên mọi PR |
-| Đặt tên component, cấu trúc thư mục giao diện | #19 | Review, thư viện mẫu |
+| Đặt tên component, cấu trúc thư mục giao diện; luật ESLint: component chỉ import cùng cấp hoặc cấp thấp hơn, `components/` không import `features/`, chỉ `components/` import `react-aria-components` (overview mục 6.4, ADR-0005) | #19 | CI chạy trên mọi PR; review, thư viện mẫu |
+| Khả năng tiếp cận của component: mọi story qua axe (`src/stories-a11y.test.ts`), tương phản màu (`styles/tokens.test.ts`) | #19 | CI chạy trên mọi PR |
 | Các quy tắc chưa kiểm tra tự động (bảng thuật ngữ, ý nghĩa của tên, chú thích) | Mọi PR | Người review |
 
 Khi cần thay đổi quy ước, sửa tài liệu này trong một PR riêng trước, rồi mới áp dụng vào mã.
