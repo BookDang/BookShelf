@@ -20,7 +20,7 @@
 |---|---|---|
 | Thư viện component nền cho atoms | `react-aria-components` | 1.x (1.23.0) |
 | Cách viết style | CSS Modules (`*.module.css`) dùng biến CSS định nghĩa trong `styles/` | Có sẵn trong Next.js |
-| Thư viện form | `react-hook-form` và `@hookform/resolvers` (Zod) | 7.x (7.92.0), 7.x (7.0.12) |
+| Thư viện form | `react-hook-form` và `@hookform/resolvers` (Zod) | 7.x (7.92.0), 7.x (7.0.10) |
 | Thư viện mẫu | Storybook (`@storybook/nextjs-vite`) và `@storybook/addon-a11y` | 11.x (11.0.2) |
 | Kiểm thử component | Vitest, `@testing-library/react`, `happy-dom` | 16.x, 21.x |
 
