@@ -282,7 +282,7 @@ apps/web/src/
 │   ├── query/                  # QueryClient (trình duyệt, máy chủ), QueryProvider, quy tắc thử lại, xử lý chung 401 (ADR-0003 mục 4, 5)
 │   ├── errors/                 # presentError: lỗi → câu thông báo, lỗi theo trường, hành động (quy ước API mục 11.5)
 │   ├── auth/                   # Người dùng hiện tại, vai trò
-│   └── format/                 # Định dạng ngày giờ, số
+│   └── format/                 # Định dạng số và văn bản hiển thị; ngày giờ dùng formatDateTime, formatDate trong packages/shared (quy ước API mục 10)
 └── proxy.ts                    # Next.js 16 (tên cũ middleware.ts): chuyển người chưa đăng nhập về /login; không chuyển tiếp /api
 ```
 
@@ -473,7 +473,7 @@ Component giao diện được tổ chức theo [Atomic Design](https://atomicde
 
 | Cấp | Định nghĩa | Ở BookShelf | Nơi đặt | Ví dụ |
 |---|---|---|---|---|
-| **Atoms** | Phần tử giao diện cơ bản, không chia nhỏ hơn được nữa mà vẫn dùng được | Component cơ bản, bọc component của thư viện giao diện (#19) và áp dụng style nền | `components/atoms/` | `Button`, `Input`, `Label`, `Select`, `Checkbox`, `Badge`, `Icon`, `Spinner`, `Heading` |
+| **Atoms** | Phần tử giao diện cơ bản, không chia nhỏ hơn được nữa mà vẫn dùng được | Component cơ bản, bọc component của React Aria Components và áp dụng style nền ([ADR-0005](adr/0005-ui-tooling.md)) | `components/atoms/` | `Button`, `Input`, `Label`, `Select`, `Checkbox`, `Badge`, `Icon`, `Spinner`, `Heading` |
 | **Molecules** | Nhóm nhỏ atoms hoạt động như một đơn vị, **chỉ làm một việc** | Tổ hợp nhỏ dùng lại ở nhiều nơi | `components/molecules/` | `FormField` (nhãn + ô nhập + thông báo lỗi), `SearchBox`, `ScanInput` (ô quét mã, nhận Enter từ máy quét), `StatusBadge` (nhãn kèm sắc thái màu; nhận `label` và `tone`, không biết trạng thái nghiệp vụ), `Pagination`, `DateText` |
 | **Organisms** | Thành phần phức tạp ghép từ molecules, atoms hoặc organisms khác, tạo thành một phần riêng biệt của giao diện | **Dùng chung:** khung điều hướng, bảng dữ liệu, hộp xác nhận. **Theo nghiệp vụ:** phần giao diện chỉ một module dùng | Dùng chung: `components/organisms/`. Theo nghiệp vụ: `features/<module>/components/` | Dùng chung: `AppHeader`, `StaffSidebar`, `DataTable`, `ConfirmDialog`, `EmptyState`. Theo nghiệp vụ: `CheckoutCart` (giỏ sách ở quầy mượn), `LoanItemsTable`, `MemberEligibilityPanel`, `BookResultList` |
 | **Templates** | Đặt các component vào bố cục trang, thể hiện **cấu trúc nội dung** (khung) chứ không phải nội dung cụ thể | **Template bố cục dùng chung** cho từng khu vực và từng kiểu trang; **màn hình của module** (`screens/`) đặt organisms vào template, nhận dữ liệu qua props | Dùng chung: `components/templates/`. Màn hình: `features/<module>/screens/` | `StaffLayout`, `MemberLayout`, `ListPageTemplate`, `DetailPageTemplate`, `FormPageTemplate`; `CheckoutScreen`, `LoanDetailScreen` |
@@ -505,7 +505,7 @@ flowchart LR
 6. **Style nền** (bảng màu, kiểu chữ, khoảng cách, bo góc) định nghĩa tập trung trong `styles/`, áp dụng qua atoms; không đặt giá trị màu hay cỡ chữ rời rạc trong component. Bảng màu phải đạt tương phản tối thiểu 4,5:1 (NFR-08-03).
 7. **Mỗi màn hình được kiểm tra với các biến thể nội dung thật**, như cách Atomic Design dùng cấp pages để kiểm tra hệ thống: danh sách rỗng, danh sách rất dài, tên sách rất dài, độc giả có và không có sách quá hạn, vai trò thủ thư so với quản trị viên. Biến thể nào làm vỡ giao diện thì sửa lại organism, molecule hoặc template liên quan.
 
-Công cụ thư viện mẫu để xem và kiểm tra component theo từng cấp (ví dụ Storybook) được quyết định cùng thư viện giao diện trong #19.
+Thư viện mẫu là Storybook: mỗi component có story theo cấp (`Atoms/`, `Molecules/`, `Organisms/`, `Templates/`), addon a11y kiểm tra khả năng tiếp cận ([ADR-0005](adr/0005-ui-tooling.md) mục 4).
 
 ### 6.5. Render và lấy dữ liệu
 
@@ -541,7 +541,7 @@ Dữ liệu theo người dùng không được cache ở máy chủ: `QueryClie
 - Thao tác không thể hoàn tác luôn qua hộp xác nhận (GEN-10).
 - Quầy mượn trả: ô nhập mã luôn có sẵn con trỏ, máy quét mã vạch hoạt động như bàn phím và gửi Enter (CON-04); toàn bộ thao tác làm được bằng bàn phím (NFR-07-02, NFR-08-02); mỗi lần quét gọi API kiểm tra ngay.
 - Giao diện tiếng Việt, `<html lang="vi">` (CON-02); ngày giờ `dd/MM/yyyy HH:mm` theo UTC+7 (GEN-08); trường nhập có nhãn, tương phản tối thiểu 4,5:1, trạng thái không chỉ dùng màu (NFR-08); `error.tsx`, `not-found.tsx` hiển thị thông báo tiếng Việt (NFR-03-04).
-- Thư viện component giao diện và thư viện form chốt trong #19.
+- Thư viện component giao diện là React Aria Components, thư viện form là React Hook Form với schema Zod dùng chung, style viết bằng CSS Modules với biến trong `styles/tokens.css` ([ADR-0005](adr/0005-ui-tooling.md)).
 
 ## 7. Dữ liệu
 
