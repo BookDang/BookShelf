@@ -48,7 +48,8 @@ const AUTH_PATH_PREFIX = "/api/auth/";
 // A 401 outside /api/auth/*: the session is gone, so the user must sign in
 // again. serverHttp redirects while rendering; in the browser TanStack Query
 // clears the cache and redirects (ADR-0003 section 5).
-export function isSessionExpired(error: unknown): error is ApiError {
+// Not a type guard on purpose: `false` does not mean "not an ApiError".
+export function isSessionExpired(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     error.status === 401 &&
