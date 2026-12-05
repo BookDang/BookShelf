@@ -70,8 +70,9 @@ initialize "auth" {
 }
 
 initialize "admin" {
-  # The administrator manages BookShelf secrets only: no policies, auth
-  # methods or audit devices (ADR-0006)
+  # The administrator manages BookShelf secrets and hands each service its
+  # sign-in credentials (trusted orchestrator). No policies, auth methods,
+  # audit devices or role settings (ADR-0006).
   request "policy-bookshelf-admin" {
     operation = "update"
     path      = "sys/policies/acl/bookshelf-admin"
@@ -86,6 +87,15 @@ initialize "admin" {
         path "secret/metadata/" {
           capabilities = ["list"]
         }
+
+        # Role ID and new secret IDs of the three service roles, nothing else
+        # of those roles
+        path "auth/approle/role/bookshelf-postgres/role-id" { capabilities = ["read"] }
+        path "auth/approle/role/bookshelf-migrate/role-id" { capabilities = ["read"] }
+        path "auth/approle/role/bookshelf-api/role-id" { capabilities = ["read"] }
+        path "auth/approle/role/bookshelf-postgres/secret-id" { capabilities = ["update"] }
+        path "auth/approle/role/bookshelf-migrate/secret-id" { capabilities = ["update"] }
+        path "auth/approle/role/bookshelf-api/secret-id" { capabilities = ["update"] }
       EOT
     }
   }
@@ -101,6 +111,81 @@ initialize "admin" {
         require_present = true
       }
       token_policies = ["bookshelf-admin"]
+    }
+  }
+}
+
+# One identity per service, each allowed to read only its own secrets.
+# OpenBao Agent signs in with the role; the secret ID that openbao-admin
+# issues works once and for 10 minutes, the token for 5 minutes: enough to
+# render the files, then useless.
+initialize "services" {
+  # postgres creates the two accounts, so it reads all three passwords
+  request "policy-bookshelf-postgres" {
+    operation = "update"
+    path      = "sys/policies/acl/bookshelf-postgres"
+    data = {
+      policy = <<-EOT
+        path "secret/data/bookshelf/postgres" { capabilities = ["read"] }
+        path "secret/data/bookshelf/migrator" { capabilities = ["read"] }
+        path "secret/data/bookshelf/app" { capabilities = ["read"] }
+      EOT
+    }
+  }
+
+  request "policy-bookshelf-migrate" {
+    operation = "update"
+    path      = "sys/policies/acl/bookshelf-migrate"
+    data = {
+      policy = <<-EOT
+        path "secret/data/bookshelf/migrator" { capabilities = ["read"] }
+      EOT
+    }
+  }
+
+  request "policy-bookshelf-api" {
+    operation = "update"
+    path      = "sys/policies/acl/bookshelf-api"
+    data = {
+      policy = <<-EOT
+        path "secret/data/bookshelf/app" { capabilities = ["read"] }
+      EOT
+    }
+  }
+
+  request "role-bookshelf-postgres" {
+    operation = "update"
+    path      = "auth/approle/role/bookshelf-postgres"
+    data = {
+      token_policies     = ["bookshelf-postgres"]
+      token_ttl          = "5m"
+      token_max_ttl      = "5m"
+      secret_id_ttl      = "10m"
+      secret_id_num_uses = 1
+    }
+  }
+
+  request "role-bookshelf-migrate" {
+    operation = "update"
+    path      = "auth/approle/role/bookshelf-migrate"
+    data = {
+      token_policies     = ["bookshelf-migrate"]
+      token_ttl          = "5m"
+      token_max_ttl      = "5m"
+      secret_id_ttl      = "10m"
+      secret_id_num_uses = 1
+    }
+  }
+
+  request "role-bookshelf-api" {
+    operation = "update"
+    path      = "auth/approle/role/bookshelf-api"
+    data = {
+      token_policies     = ["bookshelf-api"]
+      token_ttl          = "5m"
+      token_max_ttl      = "5m"
+      secret_id_ttl      = "10m"
+      secret_id_num_uses = 1
     }
   }
 }
