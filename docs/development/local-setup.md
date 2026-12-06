@@ -104,9 +104,18 @@ Docker Compose giả lập một hệ thống quản lý secret như môi trư�
 | Việc | Lệnh |
 |---|---|
 | Đọc một secret bằng tài khoản `admin` | `docker compose exec openbao sh -c 'export BAO_ADDR=http://127.0.0.1:8200; BAO_TOKEN=$(bao login -method=userpass -token-only -no-store username=admin password=admin) bao kv get -mount=secret bookshelf/app'` |
-| Xem audit log | `docker compose exec openbao tail -f /openbao/logs/audit.log` (giá trị bí mật được băm HMAC) |
+| Xem lịch sử version của một secret | Giao diện: `secret/` → `bookshelf/` → `app` → **Version History**. Lệnh: như dòng trên, thay `bao kv get` bằng `bao kv metadata get -mount=secret bookshelf/app`; đọc giá trị cũ bằng `bao kv get -mount=secret -version=1 bookshelf/app` |
+| Xem audit log | `docker compose exec openbao sh -c 'tail -f /openbao/logs/audit.log'` |
+| Tìm ai đã đọc, ghi một secret | `docker compose exec openbao sh -c 'grep "\"path\":\"secret/data/bookshelf/app\"" /openbao/logs/audit.log'` |
 | Xem trạng thái kho | `docker compose exec openbao bao status -address=http://127.0.0.1:8200` |
 | Áp dụng thay đổi trong `config.hcl` (policy, role) | Phần `initialize` chỉ chạy một lần: `docker compose down -v` rồi `docker compose up -d` |
+
+Theo dõi thay đổi của secret ở OpenBao, không ở `.secrets/` (tệp trong đó chỉ là bản Agent ghi ra):
+
+- **Lịch sử version** (KV v2): mỗi lần ghi tạo một version mới, giữ version cũ. Cho biết secret nào đổi, lúc nào, giá trị từng version; không cho biết ai đổi.
+- **Audit log** (`audit "file"` trong `config.hcl`): mỗi dòng là một bản ghi JSON, mỗi request có một dòng `request` và một dòng `response`. Trường `auth.display_name` cho biết ai (`userpass-admin` là quản trị viên, `approle` là Agent), `request.operation` và `request.path` cho biết làm gì với secret nào, `error` có khi bị từ chối. Giá trị bí mật được băm HMAC, không đọc được từ log.
+
+Hai thứ này mất khi xóa volume (`openbao-data`, `openbao-logs`), ví dụ bằng `docker compose down -v`. Lệnh trong Git Bash phải bọc trong `sh -c '...'` như trên; nếu không, Git Bash đổi `/openbao/...` thành đường dẫn Windows.
 
 `.secrets/` có trong `.gitignore` và `.dockerignore`. Giữ `.secrets/openbao/unseal.key` cùng volume `openbao-data`: mất khóa thì kho không mở được.
 
