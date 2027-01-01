@@ -12,13 +12,13 @@ export class HealthController {
 
   // Tiến trình còn sống, không kiểm tra database
   @Get("live")
-  live() {
+  checkLive() {
     return { status: "ok" };
   }
 
   // Sẵn sàng nhận request, cần database hoạt động
   @Get("ready")
-  async ready() {
+  async checkReady() {
     try {
       await Promise.race([this.dataSource.query("SELECT 1"), this.failAfterTimeout()]);
       return { status: "ok", database: "up" };

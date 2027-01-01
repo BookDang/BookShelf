@@ -2,6 +2,16 @@
 
 Quy tắc về issue, nhánh và commit nằm trong [CONTRIBUTING.md](CONTRIBUTING.md). File này quy định cách Claude làm việc với người phát triển.
 
+## Đọc tài liệu trước khi đề xuất
+
+Trước khi đề xuất cấu trúc, công cụ, cấu hình hoặc viết code:
+
+1. **Đọc tài liệu của dự án:** `CONTRIBUTING.md`, `docs/`, issue liên quan và code hiện có.
+2. **Đọc tài liệu chính thức** của công nghệ, đúng phiên bản dự án đang dùng.
+3. **Nêu căn cứ khi đề xuất:** kèm link đã đọc, và nói rõ điểm nào theo tài liệu, điểm nào là thông lệ, điểm nào là lựa chọn riêng.
+
+Nếu chưa kiểm tra được tài liệu thì phải nói rõ, không trình bày như điều chắc chắn.
+
 ## Xác nhận từng file
 
 Áp dụng cho mọi file được tạo hoặc sửa, kể cả file cấu hình và tài liệu. Mỗi lần chỉ làm một file:

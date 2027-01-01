@@ -1,5 +1,7 @@
 # Quy tắc làm việc
 
+Cách đặt tên trong code, database, API và Docker nằm trong [docs/naming-conventions.md](docs/naming-conventions.md).
+
 ## 1. 🎯 Tạo issue theo 5W1H
 
 Mọi thay đổi đều bắt đầu từ một issue. Nội dung issue trả lời 6 câu hỏi:
@@ -60,14 +62,14 @@ git pull
 git switch -c issue-12
 ```
 
-Pull request merge vào `develop`, mô tả có dòng `Closes #12` để liên kết với issue. GitHub chỉ tự đóng issue khi merge vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
+Pull request merge vào `develop`, mô tả có dòng `Closes #12` để issue hiện lượt nhắc tới từ pull request. GitHub [bỏ qua từ khóa này](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) khi pull request không nhắm vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
 
 ## 3. 📝 Viết commit
 
-Commit theo [Conventional Commits](https://www.conventionalcommits.org/), mô tả viết bằng tiếng Việt:
+Commit dựa trên [Conventional Commits](https://www.conventionalcommits.org/), có thêm số issue, mô tả viết bằng tiếng Việt:
 
 ```text
-<type>(<scope>): <icon> <mô tả>
+<type>(<scope>)(#<số issue>): <icon> <mô tả>
 
 <nội dung: vì sao cần thay đổi, nếu tiêu đề chưa đủ rõ>
 ```
@@ -83,11 +85,12 @@ Commit theo [Conventional Commits](https://www.conventionalcommits.org/), mô t�
 | `ci`       | 👷   | Thay đổi CI                                               |
 | `chore`    | 🔧   | Việc khác, không ảnh hưởng đến code chạy thật             |
 
-`scope` là phần bị thay đổi: `web`, `api`, `nginx`, `postgres` hoặc `compose`. Bỏ `scope` nếu thay đổi không thuộc riêng phần nào.
+`scope` là phần bị thay đổi: `web`, `api`, `nginx`, `postgres` hoặc `compose`. Bỏ `scope` nếu thay đổi không thuộc riêng phần nào, ví dụ `docs(#12): 📝 thêm quy tắc viết commit`.
 
 Nguyên tắc:
 
 - Mỗi commit chứa một thay đổi trọn vẹn. Nếu mô tả cần chữ "và" để nối hai việc khác nhau, tách thành hai commit.
+- Mọi commit đều có số issue của nhánh đang làm, đặt ngay trước dấu hai chấm.
 - Mỗi `type` dùng đúng một icon trong bảng, đặt sau dấu hai chấm.
 - Mô tả nêu việc đã làm, viết thường chữ đầu, không có dấu chấm cuối câu. Tiêu đề nên dưới 72 ký tự.
 - Không commit file `.env`, mật khẩu hoặc token.
@@ -96,15 +99,9 @@ Nguyên tắc:
 Ví dụ:
 
 ```text
-feat(api): ✨ thêm endpoint kiểm tra kết nối database
-fix(nginx): 🐛 chuyển đúng đường dẫn /api sang NestJS
-docs: 📝 thêm quy tắc viết commit
+feat(api)(#12): ✨ thêm endpoint kiểm tra kết nối database
+fix(nginx)(#12): 🐛 chuyển đúng đường dẫn /api sang NestJS
+docs(#12): 📝 thêm quy tắc viết commit
 ```
 
-Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một commit. Tiêu đề commit này có thêm số issue:
-
-```text
-<type>(<scope>)(#<số issue>): <icon> <mô tả>
-```
-
-Ví dụ: `feat(api)(#12): ✨ thêm endpoint kiểm tra kết nối database`.
+Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một commit. Tiêu đề commit này dùng cùng định dạng ở trên. GitHub có thể tự thêm số pull request vào cuối tiêu đề, cần xóa phần đó để chỉ còn số issue.
