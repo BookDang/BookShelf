@@ -14,6 +14,10 @@ export default defineConfig([
       },
     },
     rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ regex: "(^|/)\\.\\.(/|$)", message: "Dùng @/ thay cho ../" }] },
+      ],
       // Theo docs/naming-conventions.md
       "@typescript-eslint/naming-convention": [
         "error",
