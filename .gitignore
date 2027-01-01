@@ -2,3 +2,7 @@
 .env
 .env.*
 !.env.example
+
+# Sinh ra khi cài đặt và build
+node_modules/
+dist/

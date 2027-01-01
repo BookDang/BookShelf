@@ -1,0 +1,5 @@
+packages:
+  - "apps/*"
+
+# Báo lỗi khi cài bằng phiên bản Node khác với engines trong package.json
+engineStrict: true
