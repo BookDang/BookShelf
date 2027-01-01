@@ -6,11 +6,13 @@
     "node": ">=26 <27"
   },
   "scripts": {
+    "commit:check": "commitlint --from origin/develop",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint ."
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "prettier": "3.10.3",
