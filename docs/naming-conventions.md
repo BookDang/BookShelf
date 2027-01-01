@@ -6,11 +6,14 @@ Các tên `books`, `loans`, `members` dưới đây chỉ là ví dụ, không p
 
 ## Quy tắc chung
 
-| Đối tượng               | Quy tắc                                                                                      | Đúng                 | Sai                        |
-| ----------------------- | -------------------------------------------------------------------------------------------- | -------------------- | -------------------------- |
-| Ngôn ngữ của tên        | Tiếng Anh                                                                                    | `borrowBook`         | `muonSach`                 |
-| Viết tắt                | Chỉ từ quen thuộc như `id`, `url`, `dto`                                                     | `memberId`           | `mbrId`                    |
-| Tên do công cụ bắt buộc | Theo công cụ, ví dụ [Next.js](https://nextjs.org/docs/app/getting-started/project-structure) | `app/books/page.tsx` | `app/books/books-page.tsx` |
+| Đối tượng               | Quy tắc                                                                                      | Đúng                      | Sai                        |
+| ----------------------- | -------------------------------------------------------------------------------------------- | ------------------------- | -------------------------- |
+| Ngôn ngữ của tên        | Tiếng Anh                                                                                    | `borrowBook`              | `muonSach`                 |
+| Viết tắt                | Chỉ từ quen thuộc như `id`, `url`, `dto`                                                     | `memberId`                | `mbrId`                    |
+| Tên do công cụ bắt buộc | Theo công cụ, ví dụ [Next.js](https://nextjs.org/docs/app/getting-started/project-structure) | `app/books/page.tsx`      | `app/books/books-page.tsx` |
+| Import từ thư mục khác  | Dùng `@/` tính từ `src/`, không dùng `../`                                                   | `@/config/environment.js` | `../config/environment.js` |
+
+File cùng thư mục hoặc trong thư mục con vẫn import bằng `./`. Dùng `@/` để khi chuyển file sang chỗ khác không phải sửa lại đường dẫn. ESLint báo lỗi nếu import bằng `../`.
 
 Chú thích trong code dùng tiếng Việt.
 
