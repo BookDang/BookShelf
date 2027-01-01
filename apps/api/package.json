@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "nest build",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@nestjs/common": "^12.8.0",
