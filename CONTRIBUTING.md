@@ -1,0 +1,109 @@
+# Quy tắc làm việc
+
+## 1. Tạo issue theo 5W1H
+
+Mọi thay đổi đều bắt đầu từ một issue. Nội dung issue trả lời 6 câu hỏi:
+
+| Câu hỏi   | Cần trả lời                                                      |
+| --------- | ---------------------------------------------------------------- |
+| **Why**   | Vì sao cần làm? Vấn đề hiện tại là gì, không làm thì sao?        |
+| **What**  | Kết quả cần có là gì? Phần nào không thuộc issue này?            |
+| **Who**   | Ai thực hiện? Ai dùng hoặc bị ảnh hưởng bởi kết quả?             |
+| **When**  | Khi nào cần xong? Phụ thuộc hoặc đang chặn issue nào?            |
+| **Where** | Thay đổi ở đâu: thư mục, service, môi trường nào?                |
+| **How**   | Làm theo các bước nào? Kiểm tra thế nào để biết đã xong?         |
+
+Nguyên tắc:
+
+- Mỗi issue giải quyết một vấn đề. Nếu **What** có nhiều kết quả độc lập, tách thành nhiều issue.
+- Viết **Why** trước **How**: chưa rõ lý do thì chưa chọn cách làm.
+- Tiêu đề nêu kết quả, ví dụ "Dựng Docker Compose cho môi trường local", không viết chung chung như "Cập nhật Docker".
+- Tiêu chí hoàn thành phải kiểm tra được bằng lệnh hoặc quan sát được.
+- Câu nào chưa có câu trả lời thì ghi "Chưa xác định", không bỏ trống.
+- Không đưa mật khẩu, token hoặc dữ liệu cá nhân vào issue.
+
+Mẫu nội dung:
+
+```markdown
+## Why
+
+## What
+
+**Ngoài phạm vi:**
+
+## Who
+
+## When
+
+## Where
+
+## How
+
+- [ ] Bước 1
+
+**Tiêu chí hoàn thành:**
+
+- [ ] Tiêu chí 1
+```
+
+## 2. Tạo nhánh theo số issue
+
+Nhánh làm việc tách từ `develop` và có tên `issue-<số issue>`. Ví dụ, issue #12 có nhánh `issue-12`.
+
+- Tạo issue trước để có số, rồi mới tạo nhánh.
+- Mỗi nhánh chỉ phục vụ một issue.
+- Không thêm mô tả hoặc tiền tố vào tên nhánh, ví dụ `feat/docker` hay `issue-12-docker`.
+
+```bash
+git switch develop
+git pull
+git switch -c issue-12
+```
+
+Pull request merge vào `develop`, mô tả có dòng `Closes #12` để liên kết với issue. GitHub chỉ tự đóng issue khi merge vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
+
+## 3. Viết commit
+
+Commit theo [Conventional Commits](https://www.conventionalcommits.org/), mô tả viết bằng tiếng Việt:
+
+```text
+<type>(<scope>): <mô tả>
+
+<nội dung: vì sao cần thay đổi, nếu tiêu đề chưa đủ rõ>
+```
+
+| Type       | Dùng khi                                                  |
+| ---------- | --------------------------------------------------------- |
+| `feat`     | Thêm tính năng                                            |
+| `fix`      | Sửa lỗi                                                   |
+| `docs`     | Chỉ thay đổi tài liệu                                     |
+| `refactor` | Đổi cấu trúc code, không đổi hành vi                      |
+| `test`     | Thêm hoặc sửa test                                        |
+| `build`    | Thay đổi Dockerfile, cách build hoặc dependency           |
+| `ci`       | Thay đổi CI                                               |
+| `chore`    | Việc khác, không ảnh hưởng đến code chạy thật             |
+
+`scope` là phần bị thay đổi: `web`, `api`, `nginx`, `postgres` hoặc `compose`. Bỏ `scope` nếu thay đổi không thuộc riêng phần nào.
+
+Nguyên tắc:
+
+- Mỗi commit chứa một thay đổi trọn vẹn. Nếu mô tả cần chữ "và" để nối hai việc khác nhau, tách thành hai commit.
+- Mô tả nêu việc đã làm, viết thường chữ đầu, không có dấu chấm cuối câu. Tiêu đề nên dưới 72 ký tự.
+- Không commit file `.env`, mật khẩu hoặc token.
+- Không thêm chữ ký AI, ví dụ `Co-Authored-By` của công cụ AI.
+
+Ví dụ:
+
+```text
+feat(api): thêm endpoint kiểm tra kết nối database
+fix(nginx): chuyển đúng đường dẫn /api sang NestJS
+docs: thêm quy tắc viết commit
+```
+
+Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một commit. Tiêu đề commit này có thêm số issue:
+
+```text
+<type>(<scope>)(#<số issue>): <mô tả>
+```
+
+Ví dụ: `feat(api)(#12): thêm endpoint kiểm tra kết nối database`.
