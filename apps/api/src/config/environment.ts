@@ -3,14 +3,14 @@ type Variables = Record<string, string | undefined>;
 export function loadEnvironment(variables: Variables = process.env) {
   const errors: string[] = [];
 
-  const required = (name: string) => {
+  const readRequired = (name: string) => {
     const value = variables[name] ?? "";
     if (!value.trim()) errors.push(`${name}: chưa đặt`);
     return value;
   };
 
-  const port = (name: string) => {
-    const value = required(name);
+  const readPort = (name: string) => {
+    const value = readRequired(name);
     const number = Number(value);
     if (value.trim() && !(Number.isInteger(number) && number >= 1 && number <= 65535)) {
       errors.push(`${name}: phải là số nguyên từ 1 đến 65535`);
@@ -20,11 +20,11 @@ export function loadEnvironment(variables: Variables = process.env) {
 
   const environment = {
     database: {
-      host: required("DB_HOST"),
-      port: port("DB_PORT"),
-      user: required("DB_USER"),
-      password: required("DB_PASSWORD"),
-      name: required("DB_NAME"),
+      host: readRequired("DB_HOST"),
+      port: readPort("DB_PORT"),
+      user: readRequired("DB_USER"),
+      password: readRequired("DB_PASSWORD"),
+      name: readRequired("DB_NAME"),
     },
   };
 
