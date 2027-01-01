@@ -1,0 +1,25 @@
+name: bookshelf
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?chưa đặt trong .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chưa đặt trong .env}
+      POSTGRES_DB: ${POSTGRES_DB:?chưa đặt trong .env}
+    ports:
+      # Chỉ máy này kết nối được, không mở ra mạng LAN
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Từ bản 18, volume gắn ở đây thay vì /var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Kiểm tra qua TCP vì server tạm lúc khởi tạo chỉ nghe qua socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

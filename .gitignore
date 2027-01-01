@@ -1,0 +1,4 @@
+# Biến môi trường chứa mật khẩu, chỉ commit file mẫu
+.env
+.env.*
+!.env.example
