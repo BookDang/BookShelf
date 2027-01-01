@@ -105,3 +105,29 @@ docs(#12): 📝 thêm quy tắc viết commit
 ```
 
 Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một commit. Tiêu đề commit này dùng cùng định dạng ở trên. GitHub có thể tự thêm số pull request vào cuối tiêu đề, cần xóa phần đó để chỉ còn số issue.
+
+## 4. 🔀 Viết mô tả pull request
+
+Người đọc phải hiểu pull request làm gì và vì sao mà không cần mở từng file. Mô tả gồm 6 mục:
+
+| Mục                   | Cần viết                                                       |
+| --------------------- | -------------------------------------------------------------- |
+| **Mục đích**          | Vấn đề cần giải quyết, kèm `Closes #<số issue>`                |
+| **Các việc trong PR** | Từng việc: làm gì, ở file nào, vì sao cần                      |
+| **Ảnh hưởng**         | Thay đổi gì khi chạy, cần làm thêm bước nào sau khi merge      |
+| **Cần xem kỹ**        | Điểm dễ sai hoặc cần quyết định                                |
+| **Kiểm tra**          | Đã chạy gì, kết quả ra sao, phần nào chưa kiểm tra             |
+| **Việc còn lại**      | Việc chưa làm và issue theo dõi                                |
+
+Nguyên tắc:
+
+- Tiêu đề dùng cùng định dạng với commit, vì sẽ thành tiêu đề commit khi squash merge.
+- Mỗi việc đều có lý do, không chỉ liệt kê file đã sửa.
+- Thay đổi nằm ngoài phạm vi issue phải được nêu rõ.
+- Mục nào không có nội dung thì ghi "Không có", không xóa mục.
+- Không đưa mật khẩu, token hoặc dữ liệu cá nhân vào mô tả.
+
+Ví dụ cho mục **Các việc trong PR**:
+
+- ❌ Sửa `compose.yaml`
+- ✅ Thêm health check cho `api` trong `compose.yaml`, để Docker phát hiện khi `api` mất kết nối database
