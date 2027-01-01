@@ -6,7 +6,11 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      prettier:
+        specifier: 3.10.3
+        version: 3.10.3
 
   apps/api:
     dependencies:
@@ -37,7 +41,7 @@ importers:
     devDependencies:
       '@nestjs/cli':
         specifier: ^12.1.0
-        version: 12.1.0(@types/node@26.6.12)
+        version: 12.1.0(@types/node@26.6.12)(prettier@3.10.3)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -873,6 +877,11 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
+    engines: {node: '>=14'}
+    hasBin: true
+
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
@@ -1347,13 +1356,13 @@ snapshots:
 
   '@lukeed/csprng@1.1.0': {}
 
-  '@nestjs/cli@12.1.0(@types/node@26.6.12)':
+  '@nestjs/cli@12.1.0(@types/node@26.6.12)(prettier@3.10.3)':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics-cli': 22.2.7(@types/node@26.6.12)(chokidar@5.0.0)
       '@inquirer/prompts': 8.8.2(@types/node@26.6.12)
-      '@nestjs/schematics': 12.1.0(chokidar@5.0.0)
+      '@nestjs/schematics': 12.1.0(chokidar@5.0.0)(prettier@3.10.3)
       ansis: 4.5.0
       chokidar: 5.0.0
       cli-table3: 0.6.5
@@ -1407,7 +1416,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/schematics@12.1.0(chokidar@5.0.0)':
+  '@nestjs/schematics@12.1.0(chokidar@5.0.0)(prettier@3.10.3)':
     dependencies:
       '@angular-devkit/core': 22.3.0(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.3.0(chokidar@5.0.0)
@@ -1416,6 +1425,8 @@ snapshots:
       comment-json: 5.0.0
       jsonc-parser: 3.3.1
       pluralize: 8.0.0
+    optionalDependencies:
+      prettier: 3.10.3
     transitivePeerDependencies:
       - chokidar
 
@@ -1912,6 +1923,8 @@ snapshots:
   postgres-interval@1.2.0:
     dependencies:
       xtend: 4.0.2
+
+  prettier@3.10.3: {}
 
   proxy-addr@2.0.8:
     dependencies:
