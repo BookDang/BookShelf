@@ -1,6 +1,6 @@
 # Quy tắc làm việc
 
-## 1. Tạo issue theo 5W1H
+## 1. 🎯 Tạo issue theo 5W1H
 
 Mọi thay đổi đều bắt đầu từ một issue. Nội dung issue trả lời 6 câu hỏi:
 
@@ -46,7 +46,7 @@ Mẫu nội dung:
 - [ ] Tiêu chí 1
 ```
 
-## 2. Tạo nhánh theo số issue
+## 2. 🌿 Tạo nhánh theo số issue
 
 Nhánh làm việc tách từ `develop` và có tên `issue-<số issue>`. Ví dụ, issue #12 có nhánh `issue-12`.
 
@@ -62,32 +62,33 @@ git switch -c issue-12
 
 Pull request merge vào `develop`, mô tả có dòng `Closes #12` để liên kết với issue. GitHub chỉ tự đóng issue khi merge vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
 
-## 3. Viết commit
+## 3. 📝 Viết commit
 
 Commit theo [Conventional Commits](https://www.conventionalcommits.org/), mô tả viết bằng tiếng Việt:
 
 ```text
-<type>(<scope>): <mô tả>
+<type>(<scope>): <icon> <mô tả>
 
 <nội dung: vì sao cần thay đổi, nếu tiêu đề chưa đủ rõ>
 ```
 
-| Type       | Dùng khi                                                  |
-| ---------- | --------------------------------------------------------- |
-| `feat`     | Thêm tính năng                                            |
-| `fix`      | Sửa lỗi                                                   |
-| `docs`     | Chỉ thay đổi tài liệu                                     |
-| `refactor` | Đổi cấu trúc code, không đổi hành vi                      |
-| `test`     | Thêm hoặc sửa test                                        |
-| `build`    | Thay đổi Dockerfile, cách build hoặc dependency           |
-| `ci`       | Thay đổi CI                                               |
-| `chore`    | Việc khác, không ảnh hưởng đến code chạy thật             |
+| Type       | Icon | Dùng khi                                                  |
+| ---------- | ---- | --------------------------------------------------------- |
+| `feat`     | ✨   | Thêm tính năng                                            |
+| `fix`      | 🐛   | Sửa lỗi                                                   |
+| `docs`     | 📝   | Chỉ thay đổi tài liệu                                     |
+| `refactor` | ♻️   | Đổi cấu trúc code, không đổi hành vi                      |
+| `test`     | ✅   | Thêm hoặc sửa test                                        |
+| `build`    | 📦   | Thay đổi Dockerfile, cách build hoặc dependency           |
+| `ci`       | 👷   | Thay đổi CI                                               |
+| `chore`    | 🔧   | Việc khác, không ảnh hưởng đến code chạy thật             |
 
 `scope` là phần bị thay đổi: `web`, `api`, `nginx`, `postgres` hoặc `compose`. Bỏ `scope` nếu thay đổi không thuộc riêng phần nào.
 
 Nguyên tắc:
 
 - Mỗi commit chứa một thay đổi trọn vẹn. Nếu mô tả cần chữ "và" để nối hai việc khác nhau, tách thành hai commit.
+- Mỗi `type` dùng đúng một icon trong bảng, đặt sau dấu hai chấm.
 - Mô tả nêu việc đã làm, viết thường chữ đầu, không có dấu chấm cuối câu. Tiêu đề nên dưới 72 ký tự.
 - Không commit file `.env`, mật khẩu hoặc token.
 - Không thêm chữ ký AI, ví dụ `Co-Authored-By` của công cụ AI.
@@ -95,15 +96,15 @@ Nguyên tắc:
 Ví dụ:
 
 ```text
-feat(api): thêm endpoint kiểm tra kết nối database
-fix(nginx): chuyển đúng đường dẫn /api sang NestJS
-docs: thêm quy tắc viết commit
+feat(api): ✨ thêm endpoint kiểm tra kết nối database
+fix(nginx): 🐛 chuyển đúng đường dẫn /api sang NestJS
+docs: 📝 thêm quy tắc viết commit
 ```
 
 Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một commit. Tiêu đề commit này có thêm số issue:
 
 ```text
-<type>(<scope>)(#<số issue>): <mô tả>
+<type>(<scope>)(#<số issue>): <icon> <mô tả>
 ```
 
-Ví dụ: `feat(api)(#12): thêm endpoint kiểm tra kết nối database`.
+Ví dụ: `feat(api)(#12): ✨ thêm endpoint kiểm tra kết nối database`.
