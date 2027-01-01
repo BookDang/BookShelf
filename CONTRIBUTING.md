@@ -1,6 +1,6 @@
 # Quy tắc làm việc
 
-## 1. Tạo issue theo 5W1H
+## 1. 🎯 Tạo issue theo 5W1H
 
 Mọi thay đổi đều bắt đầu từ một issue. Nội dung issue trả lời 6 câu hỏi:
 
@@ -46,7 +46,7 @@ Mẫu nội dung:
 - [ ] Tiêu chí 1
 ```
 
-## 2. Tạo nhánh theo số issue
+## 2. 🌿 Tạo nhánh theo số issue
 
 Nhánh làm việc tách từ `develop` và có tên `issue-<số issue>`. Ví dụ, issue #12 có nhánh `issue-12`.
 
@@ -62,7 +62,7 @@ git switch -c issue-12
 
 Pull request merge vào `develop`, mô tả có dòng `Closes #12` để liên kết với issue. GitHub chỉ tự đóng issue khi merge vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
 
-## 3. Viết commit
+## 3. 📝 Viết commit
 
 Commit theo [Conventional Commits](https://www.conventionalcommits.org/), mô tả viết bằng tiếng Việt:
 
