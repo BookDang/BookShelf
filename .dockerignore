@@ -1,0 +1,9 @@
+# Không đưa mật khẩu vào image
+.env
+.env.*
+
+# Được tạo lại trong lúc build
+**/node_modules
+**/dist
+
+.git
