@@ -6,9 +6,13 @@ Các tên `books`, `loans`, `members` dưới đây chỉ là ví dụ, không p
 
 ## Quy tắc chung
 
-- Tên dùng tiếng Anh, chú thích dùng tiếng Việt.
-- Không viết tắt, trừ từ quen thuộc như `id`, `url`, `dto`.
-- Khi công cụ hoặc framework bắt buộc một tên khác, làm theo công cụ đó.
+| Đối tượng | Quy tắc | Đúng | Sai |
+| --- | --- | --- | --- |
+| Ngôn ngữ của tên | Tiếng Anh | `borrowBook` | `muonSach` |
+| Viết tắt | Chỉ từ quen thuộc như `id`, `url`, `dto` | `memberId` | `mbrId` |
+| Tên do công cụ bắt buộc | Theo công cụ, ví dụ [Next.js](https://nextjs.org/docs/app/getting-started/project-structure) | `app/books/page.tsx` | `app/books/books-page.tsx` |
+
+Chú thích trong code dùng tiếng Việt.
 
 ## 1. Code của `api`
 
@@ -25,12 +29,15 @@ Các tên `books`, `loans`, `members` dưới đây chỉ là ví dụ, không p
 
 Tên theo lớp của Clean Architecture:
 
-| Lớp | File | Class |
-| --- | --- | --- |
-| `domain` | `book.ts` | `Book` |
-| `application` | `borrow-book.use-case.ts`, `book.repository.ts` | `BorrowBookUseCase`, `BookRepository` |
-| `infrastructure` | `book.orm-entity.ts`, `typeorm-book.repository.ts` | `BookOrmEntity`, `TypeOrmBookRepository` |
-| `presentation` | `books.controller.ts`, `borrow-book.dto.ts` | `BooksController`, `BorrowBookDto` |
+| Lớp | Đối tượng | Đúng | Sai |
+| --- | --- | --- | --- |
+| `domain` | Đối tượng nghiệp vụ | `book.ts`, `Book` | `book.entity.ts`, `BookEntity` |
+| `application` | Use case | `borrow-book.use-case.ts`, `BorrowBookUseCase` | `book.service.ts`, `BookService` |
+| `application` | Interface repository | `book.repository.ts`, `BookRepository` | `typeorm-book.repository.ts` |
+| `infrastructure` | Bảng TypeORM | `book.orm-entity.ts`, `BookOrmEntity` | `book.ts`, `Book` |
+| `infrastructure` | Repository thật | `typeorm-book.repository.ts`, `TypeOrmBookRepository` | `book.repository.ts`, `BookRepository` |
+| `presentation` | Controller | `books.controller.ts`, `BooksController` | `book-api.ts`, `BookApi` |
+| `presentation` | Dữ liệu vào, ra | `borrow-book.dto.ts`, `BorrowBookDto` | `borrow-book.ts`, `BorrowBook` |
 
 `Book` là đối tượng nghiệp vụ, `BookOrmEntity` là bảng trong database. Hai tên cố ý khác nhau để không import nhầm.
 
@@ -46,10 +53,9 @@ Tên theo lớp của Clean Architecture:
 | `entities` | Đối tượng nghiệp vụ | Danh từ số ít | `book/` | `books/` |
 | `shared` | Phần dùng chung, không có nghiệp vụ | Theo công dụng | `ui/`, `api/` | `common/`, `utils/` |
 
-Thư mục bên trong mỗi phần là `ui`, `model`, `api`, `lib` hoặc `config`. Không dùng tên như `components`, `hooks`, `types`, vì chúng không cho biết code dùng để làm gì.
-
 | Đối tượng | Quy tắc | Đúng | Sai |
 | --- | --- | --- | --- |
+| Thư mục con của mỗi phần | `ui`, `model`, `api`, `lib` hoặc `config` | `ui/`, `model/` | `components/`, `hooks/`, `types/` |
 | File | `kebab-case` | `book-card.tsx` | `BookCard.tsx` |
 | Component | `PascalCase` | `BookCard` | `bookCard` |
 | Component trang | Thêm `Page` | `BookDetailPage` | `BookDetail` |
@@ -59,6 +65,8 @@ Thư mục bên trong mỗi phần là `ui`, `model`, `api`, `lib` hoặc `confi
 | Hàm xử lý sự kiện | Bắt đầu bằng `handle` | `handleBorrow` | `borrowClick` |
 | Import từ phần khác | Qua `index.ts` của phần đó | `@/entities/book` | `@/entities/book/ui/book-card` |
 | Địa chỉ trang | `kebab-case`, số nhiều | `/books/[bookId]` | `/Book/[id]` |
+
+Riêng `_app` và `shared` [được đặt tên thư mục con khác](https://feature-sliced.design/docs/reference/slices-segments), miễn là tên nói rõ công dụng, ví dụ `_app/api-routes/`.
 
 File dùng `kebab-case` vì Windows không phân biệt chữ hoa chữ thường còn Linux thì có. Import sai chữ hoa có thể chạy trên Windows nhưng lỗi trong Docker.
 
@@ -126,7 +134,7 @@ Việc làm thể hiện bằng phương thức HTTP:
 | Giá trị có đơn vị | Ghi đơn vị ở cuối | `DB_TIMEOUT_MS` | `DB_TIMEOUT` |
 | Bật/tắt | Kết thúc bằng `_ENABLED` | `EMAIL_ENABLED` | `USE_EMAIL` |
 | Biến cho trình duyệt | Bắt đầu bằng `NEXT_PUBLIC_` | `NEXT_PUBLIC_SITE_NAME` | `NEXT_PUBLIC_API_SECRET` |
-| Service | Một từ, theo vai trò | `api` | `bookshelf-api-service` |
+| Service | Một từ, theo vai trò hoặc tên phần mềm | `api`, `postgres` | `bookshelf-api-service` |
 | Volume | `<service>-<nội dung>` | `postgres-data` | `data1` |
 | Dockerfile | `.docker/<service>.Dockerfile` | `.docker/api.Dockerfile` | `Dockerfile2` |
 | Cấu hình của service | `.docker/<service>/` | `.docker/nginx/default.conf` | `nginx.conf` ở thư mục gốc |
