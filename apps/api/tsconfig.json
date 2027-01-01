@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    // Đầu ra
+    "target": "es2023",
+    "module": "nodenext",
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    // Decorator của NestJS
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
+    // Kiểm tra kiểu
+    "strict": true,
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
