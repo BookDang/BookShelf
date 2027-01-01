@@ -10,8 +10,15 @@ export class HealthController {
 
   constructor(private readonly dataSource: DataSource) {}
 
-  @Get()
-  async check() {
+  // Tiến trình còn sống, không kiểm tra database
+  @Get("live")
+  live() {
+    return { status: "ok" };
+  }
+
+  // Sẵn sàng nhận request, cần database hoạt động
+  @Get("ready")
+  async ready() {
     try {
       await Promise.race([this.dataSource.query("SELECT 1"), this.failAfterTimeout()]);
       return { status: "ok", database: "up" };
