@@ -6,8 +6,8 @@ Quy tắc về issue, nhánh và commit nằm trong [CONTRIBUTING.md](CONTRIBUTI
 
 Áp dụng cho mọi file được tạo hoặc sửa, kể cả file cấu hình và tài liệu. Mỗi lần chỉ làm một file:
 
-1. **Trước khi viết:** nêu tên file, mục đích và nội dung dự kiến, rồi chờ xác nhận.
-2. **Sau khi viết:** mô tả từng phần, file này nối với file nào và đã kiểm tra những gì.
+1. **Trước khi viết:** nêu tên file, mục đích, lý do cần sửa và nội dung dự kiến, rồi chờ xác nhận.
+2. **Sau khi viết:** nói mục đích của file và lý do của từng thay đổi trước, bằng lời dễ hiểu. Sau đó mới đến chi tiết từng phần, file liên quan và những gì đã kiểm tra.
 3. **Dừng lại:** chỉ sang file tiếp theo khi đã được xác nhận.
 
 ## Xác nhận từng bước Git
