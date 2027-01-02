@@ -1,6 +1,10 @@
 # Quy tắc làm việc
 
-Cách đặt tên trong code, database, API và Docker nằm trong [docs/naming-conventions.md](docs/naming-conventions.md).
+Các quy định khác của dự án:
+
+- [Quy tắc đặt tên](docs/naming-conventions.md): code, database, API và Docker
+- [Kiến trúc monorepo](docs/architecture/monorepo.md): vị trí của code, ranh giới giữa các app
+- [Kiến trúc `web`](docs/architecture/frontend-fsd.md): các lớp của Feature-Sliced Design
 
 ## 1. 🎯 Tạo issue theo 5W1H
 
@@ -154,3 +158,26 @@ git push --force-with-lease
 ```
 
 `--force-with-lease` chỉ ghi đè nhánh trên GitHub khi không có commit mới mà máy bạn chưa biết.
+
+## 6. 🔍 Review pull request
+
+Đọc lại toàn bộ thay đổi trên GitHub trước khi merge, kể cả khi tự review. Danh sách này chỉ gồm những điểm CI không kiểm tra được.
+
+**Mọi pull request:**
+
+- [ ] Thay đổi đúng phạm vi của issue, phần nằm ngoài đã nêu trong mô tả
+- [ ] Hành vi mới có test, hoặc mô tả ghi rõ vì sao chưa có
+- [ ] Tài liệu liên quan đã được cập nhật
+
+**Khi thêm thư viện, workspace hoặc biến môi trường** ([Kiến trúc monorepo](docs/architecture/monorepo.md)):
+
+- [ ] App không khai báo hoặc import app khác, `packages/` không phụ thuộc `apps/`
+- [ ] Thư viện được khai báo ở đúng workspace dùng nó
+- [ ] Service chỉ nhận những biến môi trường nó cần
+
+**Khi sửa `web`** ([Kiến trúc `web`](docs/architecture/frontend-fsd.md)):
+
+- [ ] File trong `app/` chỉ định tuyến
+- [ ] `"use client"` đặt ở phần nhỏ nhất cần tương tác, và chỉ nhận dữ liệu nó cần
+- [ ] Code đọc giá trị bí mật hoặc gọi dịch vụ nội bộ có `import "server-only"`
+- [ ] Đến khi cài Steiger ở [#5](https://github.com/BookDang/BookShelf/issues/5): kiểm tra cả hướng import giữa các lớp và public API
