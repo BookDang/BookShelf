@@ -3,3 +3,6 @@ packages:
 
 # Báo lỗi khi cài bằng phiên bản Node khác với engines trong package.json
 engineStrict: true
+
+# Báo lỗi khi các workspace phụ thuộc vòng lặp, xem docs/architecture/monorepo.md
+disallowWorkspaceCycles: true
