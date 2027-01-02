@@ -6,11 +6,15 @@
     "node": ">=26 <27"
   },
   "scripts": {
+    "check": "pnpm format:check && pnpm lint && pnpm -r typecheck && pnpm commit:test && pnpm -r test && pnpm -r build",
     "commit:check": "commitlint --from origin/develop",
     "commit:test": "node --test commitlint.config.spec.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "logs": "docker compose logs -f --tail 100",
+    "start": "docker compose up --build -d --wait",
+    "stop": "docker compose stop"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
