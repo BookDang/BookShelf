@@ -32,5 +32,16 @@ Không gộp nhiều bước Git, hoặc một bước Git với việc viết f
 ## Việc không cần hỏi lại
 
 - Gán issue cho `BookDang`.
-- Đổi status của issue trong GitHub Project: `In Progress` khi bắt đầu làm, `Done` khi đã merge.
-- Đóng issue ngay sau khi pull request được merge vào `develop`.
+- Định dạng file bằng Prettier, nếu chỉ thay đổi cách trình bày. Làm xong thì báo lại.
+- Sau khi merge vào `develop`: kiểm tra issue đã tự đóng, nếu chưa thì đóng.
+- Đổi status của issue trong GitHub Project theo bảng dưới.
+
+| Status        | Chuyển sang khi                                                |
+| ------------- | -------------------------------------------------------------- |
+| `Backlog`     | Issue còn điểm "Chưa xác định" hoặc đang chờ issue khác        |
+| `Todo`        | Issue đã rõ và có thể bắt đầu ngay                             |
+| `In Progress` | Đã tạo nhánh                                                   |
+| `Testing`     | Đã viết xong và commit, đang chạy kiểm tra                     |
+| `In Review`   | Đã mở pull request                                             |
+| `Done`        | Đã merge vào `develop`                                         |
+| `Blocked`     | Đang làm thì phải dừng để chờ; ghi lý do vào comment của issue |

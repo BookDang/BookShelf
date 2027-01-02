@@ -62,7 +62,7 @@ git pull
 git switch -c issue-12
 ```
 
-Pull request merge vào `develop`, mô tả có dòng `Closes #12` để issue hiện lượt nhắc tới từ pull request. GitHub [bỏ qua từ khóa này](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) khi pull request không nhắm vào nhánh mặc định (hiện là `main`), nên cần đóng issue thủ công sau khi merge vào `develop`.
+Pull request merge vào `develop`, mô tả có dòng `Closes #12`. `develop` là nhánh mặc định nên GitHub [tự đóng issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) khi pull request được merge.
 
 ## 3. 📝 Viết commit
 
@@ -131,3 +131,26 @@ Ví dụ cho mục **Các việc trong PR**:
 
 - ❌ Sửa `compose.yaml`
 - ✅ Thêm health check cho `api` trong `compose.yaml`, để Docker phát hiện khi `api` mất kết nối database
+
+## 5. ✅ Kiểm tra trước khi merge
+
+`develop` và `main` chỉ nhận thay đổi qua pull request. GitHub chặn merge cho đến khi 4 job CI đều xanh:
+
+| Job                  | Chạy trên máy trước khi push                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Chất lượng code**  | `pnpm format:check`, `pnpm lint`, `pnpm -r typecheck`, `pnpm commit:test`, `pnpm -r test`, `pnpm -r build` |
+| **Docker Compose**   | `docker compose up --build -d --wait`                                                                      |
+| **Quét secret**      | Chỉ chạy trên CI                                                                                           |
+| **Định dạng commit** | `pnpm commit:check`                                                                                        |
+
+Sửa tiêu đề commit khi chưa push dễ hơn nhiều, nên chạy `pnpm commit:check` trước mỗi lần push.
+
+Nhánh phải có code mới nhất của `develop` thì mới merge được. Cập nhật bằng rebase, vì commit `Merge ...` không đúng định dạng và bị CI từ chối:
+
+```bash
+git fetch origin
+git rebase origin/develop
+git push --force-with-lease
+```
+
+`--force-with-lease` chỉ ghi đè nhánh trên GitHub khi không có commit mới mà máy bạn chưa biết.
