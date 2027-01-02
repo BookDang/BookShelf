@@ -1,6 +1,6 @@
 # Quy tắc đặt tên
 
-Tài liệu này quy định cách đặt tên trong code, database, API và Docker của BookShelf. Tên nhánh và commit nằm trong [CONTRIBUTING.md](../CONTRIBUTING.md).
+Tài liệu này quy định cách đặt tên trong code, database, API và Docker của BookShelf. Tên nhánh và commit nằm trong [CONTRIBUTING.md](../CONTRIBUTING.md). Vị trí của code trong repo nằm trong [Kiến trúc monorepo](architecture/monorepo.md).
 
 Các tên `books`, `loans`, `members` dưới đây chỉ là ví dụ, không phải thiết kế database.
 
@@ -11,9 +11,14 @@ Các tên `books`, `loans`, `members` dưới đây chỉ là ví dụ, không p
 | Ngôn ngữ của tên        | Tiếng Anh                                                                                    | `borrowBook`              | `muonSach`                 |
 | Viết tắt                | Chỉ từ quen thuộc như `id`, `url`, `dto`                                                     | `memberId`                | `mbrId`                    |
 | Tên do công cụ bắt buộc | Theo công cụ, ví dụ [Next.js](https://nextjs.org/docs/app/getting-started/project-structure) | `app/books/page.tsx`      | `app/books/books-page.tsx` |
-| Import từ thư mục khác  | Dùng `@/` tính từ `src/`, không dùng `../`                                                   | `@/config/environment.js` | `../config/environment.js` |
+| Import từ thư mục khác  | Dùng `@/` tính từ `src/`, trừ trong cùng slice của `web`                                     | `@/config/environment.js` | `../config/environment.js` |
 
-File cùng thư mục hoặc trong thư mục con vẫn import bằng `./`. Dùng `@/` để khi chuyển file sang chỗ khác không phải sửa lại đường dẫn. ESLint báo lỗi nếu import bằng `../`.
+File cùng thư mục hoặc trong thư mục con vẫn import bằng `./`. Dùng `@/` để khi chuyển file sang chỗ khác không phải sửa lại đường dẫn.
+
+- **`api`:** không dùng `../`. ESLint báo lỗi nếu vi phạm.
+- **`web`:** trong cùng slice thì dùng đường dẫn tương đối, kể cả `../`. Sang slice hoặc lớp khác thì dùng `@/`. Lý do và ví dụ nằm trong [Kiến trúc `web`](architecture/frontend-fsd.md#import-quy-tắc-3-4-và-5).
+
+ESLint hiện cấm `../` ở mọi nơi, sẽ được sửa cho `web` ở [#5](https://github.com/BookDang/BookShelf/issues/5).
 
 Chú thích trong code dùng tiếng Việt.
 
@@ -46,12 +51,11 @@ Tên theo lớp của Clean Architecture:
 
 ## 2. Code của `web`
 
-`web` theo [Feature-Sliced Design](https://feature-sliced.design/docs/guides/tech/with-nextjs).
+`web` theo [Feature-Sliced Design](https://fsd.how/docs/guides/tech/with-nextjs). Lớp nào được import lớp nào nằm trong [Kiến trúc `web`](architecture/frontend-fsd.md).
 
 | Lớp        | Chứa gì                             | Cách đặt tên       | Đúng           | Sai                 |
 | ---------- | ----------------------------------- | ------------------ | -------------- | ------------------- |
 | `_pages`   | Một trang hoàn chỉnh                | Tên trang          | `book-detail/` | `BookDetailPage/`   |
-| `widgets`  | Khối lớn ghép từ nhiều phần         | Danh từ            | `book-list/`   | `show-books/`       |
 | `features` | Việc người dùng làm được            | Động từ và danh từ | `borrow-book/` | `book/`             |
 | `entities` | Đối tượng nghiệp vụ                 | Danh từ số ít      | `book/`        | `books/`            |
 | `shared`   | Phần dùng chung, không có nghiệp vụ | Theo công dụng     | `ui/`, `api/`  | `common/`, `utils/` |
@@ -69,7 +73,7 @@ Tên theo lớp của Clean Architecture:
 | Import từ phần khác      | Qua `index.ts` của phần đó                | `@/entities/book` | `@/entities/book/ui/book-card`    |
 | Địa chỉ trang            | `kebab-case`, số nhiều                    | `/books/[bookId]` | `/Book/[id]`                      |
 
-Riêng `_app` và `shared` [được đặt tên thư mục con khác](https://feature-sliced.design/docs/reference/slices-segments), miễn là tên nói rõ công dụng, ví dụ `_app/api-routes/`.
+Riêng `_app` và `shared` [được đặt tên thư mục con khác](https://fsd.how/docs/reference/slices-segments), miễn là tên nói rõ công dụng, ví dụ `_app/api-routes/`.
 
 File dùng `kebab-case` vì Windows không phân biệt chữ hoa chữ thường còn Linux thì có. Import sai chữ hoa có thể chạy trên Windows nhưng lỗi trong Docker.
 
