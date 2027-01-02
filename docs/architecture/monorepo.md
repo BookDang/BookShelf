@@ -69,6 +69,8 @@ Với `workspace:*`, pnpm chỉ lấy package trong repo. Nếu không tìm th�
 
 Khi `a` cần `b` và `b` cần `a`, pnpm [không đảm bảo thứ tự build](https://pnpm.io/11.x/workspaces#troubleshooting). Cách sửa là chuyển phần cả hai cùng cần sang package thứ ba.
 
+Chỉ `pnpm install` cho cả repo mới báo lỗi. Lệnh có `--filter`, như trong `api.Dockerfile`, không kiểm tra vòng lặp. Job "Chất lượng code" cài cả repo nên vẫn chặn được trước khi merge.
+
 ### Thư viện (quy tắc 6)
 
 - Thư viện chạy trong app khai báo ở `package.json` của app đó, kể cả khi app khác đã có.
