@@ -7,6 +7,7 @@
   },
   "scripts": {
     "commit:check": "commitlint --from origin/develop",
+    "commit:test": "node --test commitlint.config.spec.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint ."
