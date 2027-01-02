@@ -4,5 +4,20 @@
   "packageManager": "pnpm@11.22.0",
   "engines": {
     "node": ">=26 <27"
+  },
+  "scripts": {
+    "commit:check": "commitlint --from origin/develop",
+    "commit:test": "node --test commitlint.config.spec.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

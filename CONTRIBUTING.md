@@ -6,14 +6,14 @@ Cách đặt tên trong code, database, API và Docker nằm trong [docs/naming-
 
 Mọi thay đổi đều bắt đầu từ một issue. Nội dung issue trả lời 6 câu hỏi:
 
-| Câu hỏi   | Cần trả lời                                                      |
-| --------- | ---------------------------------------------------------------- |
-| **Why**   | Vì sao cần làm? Vấn đề hiện tại là gì, không làm thì sao?        |
-| **What**  | Kết quả cần có là gì? Phần nào không thuộc issue này?            |
-| **Who**   | Ai thực hiện? Ai dùng hoặc bị ảnh hưởng bởi kết quả?             |
-| **When**  | Khi nào cần xong? Phụ thuộc hoặc đang chặn issue nào?            |
-| **Where** | Thay đổi ở đâu: thư mục, service, môi trường nào?                |
-| **How**   | Làm theo các bước nào? Kiểm tra thế nào để biết đã xong?         |
+| Câu hỏi   | Cần trả lời                                               |
+| --------- | --------------------------------------------------------- |
+| **Why**   | Vì sao cần làm? Vấn đề hiện tại là gì, không làm thì sao? |
+| **What**  | Kết quả cần có là gì? Phần nào không thuộc issue này?     |
+| **Who**   | Ai thực hiện? Ai dùng hoặc bị ảnh hưởng bởi kết quả?      |
+| **When**  | Khi nào cần xong? Phụ thuộc hoặc đang chặn issue nào?     |
+| **Where** | Thay đổi ở đâu: thư mục, service, môi trường nào?         |
+| **How**   | Làm theo các bước nào? Kiểm tra thế nào để biết đã xong?  |
 
 Nguyên tắc:
 
@@ -74,16 +74,16 @@ Commit dựa trên [Conventional Commits](https://www.conventionalcommits.org/),
 <nội dung: vì sao cần thay đổi, nếu tiêu đề chưa đủ rõ>
 ```
 
-| Type       | Icon | Dùng khi                                                  |
-| ---------- | ---- | --------------------------------------------------------- |
-| `feat`     | ✨   | Thêm tính năng                                            |
-| `fix`      | 🐛   | Sửa lỗi                                                   |
-| `docs`     | 📝   | Chỉ thay đổi tài liệu                                     |
-| `refactor` | ♻️   | Đổi cấu trúc code, không đổi hành vi                      |
-| `test`     | ✅   | Thêm hoặc sửa test                                        |
-| `build`    | 📦   | Thay đổi Dockerfile, cách build hoặc dependency           |
-| `ci`       | 👷   | Thay đổi CI                                               |
-| `chore`    | 🔧   | Việc khác, không ảnh hưởng đến code chạy thật             |
+| Type       | Icon | Dùng khi                                        |
+| ---------- | ---- | ----------------------------------------------- |
+| `feat`     | ✨   | Thêm tính năng                                  |
+| `fix`      | 🐛   | Sửa lỗi                                         |
+| `docs`     | 📝   | Chỉ thay đổi tài liệu                           |
+| `refactor` | ♻️   | Đổi cấu trúc code, không đổi hành vi            |
+| `test`     | ✅   | Thêm hoặc sửa test                              |
+| `build`    | 📦   | Thay đổi Dockerfile, cách build hoặc dependency |
+| `ci`       | 👷   | Thay đổi CI                                     |
+| `chore`    | 🔧   | Việc khác, không ảnh hưởng đến code chạy thật   |
 
 `scope` là phần bị thay đổi: `web`, `api`, `nginx`, `postgres` hoặc `compose`. Bỏ `scope` nếu thay đổi không thuộc riêng phần nào, ví dụ `docs(#12): 📝 thêm quy tắc viết commit`.
 
@@ -110,14 +110,14 @@ Khi merge vào `develop`, dùng **squash merge** để mỗi issue thành một 
 
 Người đọc phải hiểu pull request làm gì và vì sao mà không cần mở từng file. Mô tả gồm 6 mục:
 
-| Mục                   | Cần viết                                                       |
-| --------------------- | -------------------------------------------------------------- |
-| **Mục đích**          | Vấn đề cần giải quyết, kèm `Closes #<số issue>`                |
-| **Các việc trong PR** | Từng việc: làm gì, ở file nào, vì sao cần                      |
-| **Ảnh hưởng**         | Thay đổi gì khi chạy, cần làm thêm bước nào sau khi merge      |
-| **Cần xem kỹ**        | Điểm dễ sai hoặc cần quyết định                                |
-| **Kiểm tra**          | Đã chạy gì, kết quả ra sao, phần nào chưa kiểm tra             |
-| **Việc còn lại**      | Việc chưa làm và issue theo dõi                                |
+| Mục                   | Cần viết                                                  |
+| --------------------- | --------------------------------------------------------- |
+| **Mục đích**          | Vấn đề cần giải quyết, kèm `Closes #<số issue>`           |
+| **Các việc trong PR** | Từng việc: làm gì, ở file nào, vì sao cần                 |
+| **Ảnh hưởng**         | Thay đổi gì khi chạy, cần làm thêm bước nào sau khi merge |
+| **Cần xem kỹ**        | Điểm dễ sai hoặc cần quyết định                           |
+| **Kiểm tra**          | Đã chạy gì, kết quả ra sao, phần nào chưa kiểm tra        |
+| **Việc còn lại**      | Việc chưa làm và issue theo dõi                           |
 
 Nguyên tắc:
 

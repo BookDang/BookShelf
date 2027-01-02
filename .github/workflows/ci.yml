@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    # edited: chạy lại khi sửa tiêu đề pull request
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+# Có commit mới thì dừng lần chạy cũ của cùng pull request
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Chất lượng code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Cài pnpm theo packageManager trong package.json, rồi chạy pnpm install
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm -r typecheck
+      - run: pnpm commit:test
+      - run: pnpm -r test
+      - run: pnpm -r build
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Mật khẩu mẫu là đủ vì máy CI bị xóa sau khi chạy
+      - run: cp .env.example .env
+      - run: docker compose up --build -d --wait --wait-timeout 180
+      - if: failure()
+        run: docker compose ps -a && docker compose logs
+
+  secrets:
+    name: Quét secret
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Quét cả lịch sử, vì secret đã xóa vẫn còn trong commit cũ
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cài Gitleaks
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  ${file}" | sha256sum --check
+          tar -xzf "${file}" -C "${RUNNER_TEMP}" gitleaks
+      - run: '"${RUNNER_TEMP}/gitleaks" git --redact --verbose .'
+
+  commits:
+    name: Định dạng commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+      # Truyền qua biến môi trường để nội dung pull request không chạy được như lệnh
+      - name: Tiêu đề pull request
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
+      # Commit vào main đã được kiểm tra khi merge vào develop
+      - name: Các commit
+        if: github.base_ref == 'develop'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"

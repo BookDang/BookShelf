@@ -10,7 +10,7 @@ Closes #
 
 <!-- Từng việc: làm gì, ở file nào, vì sao cần -->
 
-- 
+-
 
 ## Ảnh hưởng
 

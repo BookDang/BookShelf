@@ -149,9 +149,9 @@ docker compose start postgres
 
 Lệnh cụ thể sẽ được bổ sung khi từng service được thêm vào `compose.yaml`.
 
-| Mã  | Service | Kiểm tra                                         | Đạt khi                                     |
-| --- | ------- | ------------------------------------------------ | ------------------------------------------- |
-| T11 | `web`   | Mở trang chủ                                     | Trả về trang Next.js                        |
-| T12 | `nginx` | Gọi `localhost:8080/` và `localhost:8080/api/health/ready` | Vào đúng `web` và `api`                 |
-| T13 | `nginx` | Gọi thẳng cổng `3000` và `3001` từ máy local     | Không kết nối được                          |
+| Mã  | Service | Kiểm tra                                                         | Đạt khi                                    |
+| --- | ------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| T11 | `web`   | Mở trang chủ                                                     | Trả về trang Next.js                       |
+| T12 | `nginx` | Gọi `localhost:8080/` và `localhost:8080/api/health/ready`       | Vào đúng `web` và `api`                    |
+| T13 | `nginx` | Gọi thẳng cổng `3000` và `3001` từ máy local                     | Không kết nối được                         |
 | T14 | Tất cả  | `docker compose down`, rồi `docker compose up --build -d --wait` | Cả 4 service `healthy`, dữ liệu còn nguyên |
