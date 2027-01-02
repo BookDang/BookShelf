@@ -2,6 +2,21 @@
 
 Chạy lệnh ở thư mục gốc của repo, nơi có `compose.yaml`. Ký hiệu ⚠️ là lệnh xóa dữ liệu không khôi phục được.
 
+## Lệnh ngắn
+
+Các script trong `package.json` ở thư mục gốc, dùng cho việc hằng ngày:
+
+| Lệnh ngắn       | Lệnh đầy đủ                             | Tác dụng                                             |
+| --------------- | --------------------------------------- | ---------------------------------------------------- |
+| `pnpm start`    | `docker compose up --build -d --wait`   | Build lại image, chạy nền, chờ các service `healthy` |
+| `pnpm stop`     | `docker compose stop`                   | Dừng container, giữ nguyên dữ liệu                   |
+| `pnpm logs`     | `docker compose logs -f --tail 100`     | Theo dõi log của mọi service, `Ctrl+C` để thoát      |
+| `pnpm logs api` | `docker compose logs -f --tail 100 api` | Chỉ theo dõi log của `api`                           |
+
+Không dùng `pnpm up` để chạy service, vì đó là lệnh cập nhật dependency của pnpm.
+
+Ngoài Docker, `pnpm check` chạy các kiểm tra của job "Chất lượng code" trên máy. Khi sửa danh sách lệnh trong `ci.yml`, sửa cả script này.
+
 ## Chạy và dừng
 
 | Lệnh                                  | Tác dụng                                            |
